@@ -1,0 +1,22 @@
+# ---- raw input data (gigabytes; obtain from the sources named in the README) ----
+era5_cache/*
+!era5_cache/meta.json
+Dataset/
+Dataset-2/
+imerg data/
+New folder/
+
+# ---- third-party material that is not ours to redistribute ----
+Ashok_Singh_2025_Kyarr_TAAC.pdf
+Rohini-2.pdf
+word/Frontiers_Template.docx
+word/Frontiers_Supp_Template.docx
+word/Frontiers_Supp_Template*.docx
+word/guide_template_media/
+
+# ---- archives and scratch ----
+*.zip
+__pycache__/
+*.pyc
+word/figures_png_165mm/
+*.tmp

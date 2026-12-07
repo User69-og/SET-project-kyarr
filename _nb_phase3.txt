@@ -1,0 +1,609 @@
+# Phase 3 - hourly WRF post-processing with IMERG as the target
+
+Phase 2 asked whether a network can correct WRF rainfall towards IMERG, using 3-hourly output:
+52 training examples, leads of 3-12 h. It tied a blurred-and-rescaled WRF field. This notebook is
+the same study on **hourly** output: ~164 examples, leads of 1-6 h.
+
+### It runs today, before the hourly files exist
+
+The output interval is **read from the file**, not assumed. Run it now on the 3-hourly data and it
+reproduces the phase-2 setting; point `BASE_WRF` at the hourly dataset when sir sends it and the
+same code runs unchanged. Run it both ways and the comparison is like for like - that is the whole
+reason the step size is a variable.
+
+### What phase 2 taught us, built in from the start
+
+* **RMSE alone misleads.** A zero-rain forecast scored better than raw WRF, because a displaced
+  cyclone is penalised twice. Zero, persistence, advected persistence and blurred+rescaled WRF are
+  all present in every fold, from the first run.
+* **Smoothing is the baseline to beat**, not raw WRF. Beating raw WRF proves nothing.
+* **Fit every parameter on validation only** - the blur width, the gain, the occurrence threshold.
+* **Pre-commit the selection rule** and print it before any score is computed.
+
+### New, and specific to hourly data
+
+Consecutive hourly examples share 3 of their 4 input frames. Without a gap, a frame used as a test
+**target** can have been seen as a training **input**. Every split carries an embargo of
+`SEQ_LEN + lead` frames, asserted fold by fold in cell 3. This is the single most likely source of
+a fake improvement in this notebook.
+
+### Success criterion, fixed before running
+
+> The learned model counts as an improvement only if it beats blurred+rescaled WRF on RMSE in at
+> least 6 of the 8 CV comparisons, **or** improves FSS at the higher threshold with a 95% bootstrap
+> interval excluding zero. Anything else leaves the paper's conclusion unchanged.
+
+### Running it
+
+Attach `set-project` (or the hourly version) and `imerg-raw`, **Accelerator -> GPU T4 x2**, then
+**Save Version -> Save & Run All**. Budget 4-6 h on hourly data. If it risks the 12 h limit, cut
+`LEADS_H` to a single lead and run the leads as separate versions.
+# ---- 1. Setup ---------------------------------------------------------------
+import os, math, copy, time, glob
+import numpy as np, xarray as xr, pandas as pd
+import torch, torch.nn as nn, torch.nn.functional as F
+from torch.utils.data import Dataset, DataLoader
+from scipy.ndimage import uniform_filter, gaussian_filter, shift as ndshift
+
+# >>> when the hourly run arrives, change ONLY this line to the new dataset path <<<
+BASE_WRF = '/kaggle/input/datasets/nirmitpujara/set-project'
+RAW_DIR  = '/kaggle/input/datasets/nirmitpujara/imerg-raw/imerg data'
+WORK     = '/kaggle/working'
+OUT_NC, CV_CSV   = f'{WORK}/imerg_aligned.nc', f'{WORK}/phase3_cv.csv'
+FINAL_CSV, FINAL_NPZ = f'{WORK}/phase3_final.csv', f'{WORK}/phase3_predictions.npz'
+
+SEQ_LEN = 4
+LEADS_H = [1, 3, 6]              # wanted leads in hours; snapped to whole steps below
+VARS    = ['u', 'v', 't', 'tc', 'rh']
+EXPS    = ['CNTL', 'DA']
+RAIN_SOURCES = ['WRF', 'both']   # 'IMERG' is omitted: it is not available at forecast time
+ARCHS_CV, ARCHS_FINAL = ['transformer'], ['transformer', 'unet']
+N_FOLDS, MIN_TRAIN_FRAC = 4, 0.25
+N_SEEDS_CV, N_SEEDS_FINAL = 1, 3
+BATCH, LR, WD, DROPOUT = 4, 1.5e-3, 3e-4, 0.15
+CROP, MIN_SEL_EPOCH, UNET_BASE = (48, 72), 10, 16
+SIGMAS = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0]  # blur widths (cells) on validation
+#        the optimum ran to 6 cells (~100 km) on 3-hourly data: the baseline is allowed to blur as
+#        much as it likes, because a handicapped baseline would flatter the network
+GAINS  = np.arange(0.5, 2.01, 0.05)                      # rescaling factors tried on validation
+REQUIRE_GPU = True
+
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+print('device:', device)
+if REQUIRE_GPU and device.type != 'cuda':
+    raise SystemExit('No GPU. Settings -> Accelerator -> GPU T4 x2, then Save Version -> Save & Run All.')
+def set_seed(s): np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
+
+assert os.path.isdir(BASE_WRF), f'WRF dataset not attached: {BASE_WRF}'
+assert os.path.isdir(RAW_DIR),  f'imerg-raw not attached: {RAW_DIR}'
+
+# -- output interval, read from the file rather than assumed --------------------
+_rc   = xr.open_dataset(f'{BASE_WRF}/rain_cntl.nc', decode_times=True)
+wrf_t = _rc.time.values
+_dt   = np.unique(np.diff(wrf_t.astype('datetime64[m]').astype(np.int64)))
+assert len(_dt) == 1, f'irregular WRF output interval: {_dt} minutes'
+STEP_MIN = int(_dt[0]); STEP_H = STEP_MIN / 60.0
+assert STEP_MIN % 30 == 0, f'{STEP_MIN} min is not a whole number of IMERG granules'
+GRAN = STEP_MIN // 30                       # IMERG granules per WRF window
+
+# thresholds kept at the values used in the paper for 3-hourly, rescaled for hourly
+THRS = {1.0: (0.5, 2.0), 3.0: (1.0, 5.0)}
+THR_LOW, THR_HI = THRS.get(STEP_H, (0.5 * STEP_H, 2.0 * STEP_H))
+WET = THR_LOW
+EPOCHS    = 90 if STEP_H >= 3 else 50       # hourly has ~3x the steps per epoch
+VAL_LEN   = 6 if STEP_H >= 3 else 16        # validation block, in examples
+MAX_SHIFT = max(3, int(round(8 * STEP_H / 3)))
+LEAD_STEPS = sorted({max(1, int(round(h / STEP_H))) for h in LEADS_H})
+
+print(f'WRF output every {STEP_MIN} min ({STEP_H:g} h) | {len(wrf_t)} time levels | '
+      f'{GRAN} IMERG granules per window')
+print(f'leads in steps {LEAD_STEPS} = {[s*STEP_H for s in LEAD_STEPS]} h | '
+      f'thresholds {THR_LOW} / {THR_HI} mm per window | epochs {EPOCHS}')
+# ---- 2. IMERG accumulated to the WRF window ----------------------------------
+# IMERG half-hourly is a RATE in mm/hr valid over 30 min, so each granule contributes rate*0.5 mm.
+# WRF rain is cumulative, so increment k covers step k -> k+1; the matching IMERG window is the
+# GRAN half-hours ENDING at step k+1.
+VAR, MISSING = 'GPM_3IMERGHH_07_precipitation', -9999.9
+
+got = sorted(glob.glob(f'{RAW_DIR}/*.nc'))
+recs = []
+for f in got:
+    try:
+        d = xr.open_dataset(f, decode_times=False)
+        a = d[VAR].values[0].astype(np.float32)
+        a[a <= MISSING + 1] = np.nan
+        recs.append((int(d.time.values[0]), a, d.lat.values, d.lon.values))
+        d.close()
+    except Exception as e:
+        print('  unreadable:', os.path.basename(f), repr(e)[:70])
+recs.sort(key=lambda r: r[0])
+t_ep  = np.array([r[0] for r in recs], dtype=np.int64)
+stack = np.stack([r[1] for r in recs])
+ilat, ilon = recs[0][2], recs[0][3]
+print(f'loaded {len(recs)} of {len(got)} granules | '
+      f'{np.datetime64(int(t_ep[0]),"s")} .. {np.datetime64(int(t_ep[-1]),"s")}')
+
+wrf_ep = wrf_t.astype('datetime64[s]').astype(np.int64)
+acc, used = [], []
+for k in range(1, len(wrf_ep)):
+    hi = wrf_ep[k]; lo = hi - STEP_MIN * 60
+    m = (t_ep >= lo) & (t_ep < hi); n = int(m.sum()); used.append(n)
+    acc.append(np.full(stack.shape[1:], np.nan, np.float32) if n == 0
+               else np.nansum(stack[m], 0) * 0.5 * (GRAN / n))
+acc, used = np.stack(acc), np.array(used)
+print(f'built {acc.shape[0]} accumulations | granules per window: min {used.min()} '
+      f'max {used.max()} ({GRAN} expected)')
+assert used.min() == GRAN and used.max() == GRAN, 'IMERG coverage does not match the WRF windows'
+
+_tgt = xr.open_dataset(f'{BASE_WRF}/CN.nc', decode_times=False)
+_out = (xr.DataArray(acc, dims=('time', 'lat', 'lon'),
+                     coords={'time': wrf_t[1:], 'lat': ilat, 'lon': ilon})
+        .interp(lat=_tgt.lat, lon=_tgt.lon, method='linear').clip(min=0))
+_out.name = 'precip'
+_out.attrs = dict(units='mm', window_minutes=STEP_MIN,
+                  note='accumulation for the window ENDING at each timestamp')
+_out.to_netcdf(OUT_NC)
+print(f'\nIMERG: shape {_out.shape} | mean {float(_out.mean()):.4f} | max {float(_out.max()):.2f}')
+# ---- 3. Data, splits, embargo and leakage assertions -------------------------
+cn = xr.open_dataset(f'{BASE_WRF}/CN.nc', decode_times=False)
+da = xr.open_dataset(f'{BASE_WRF}/DA.nc', decode_times=False)
+rc = xr.open_dataset(f'{BASE_WRF}/rain_cntl.nc', decode_times=False).interp(lat=cn.lat, lon=cn.lon)
+rd = xr.open_dataset(f'{BASE_WRF}/rain_da.nc',   decode_times=False).interp(lat=cn.lat, lon=cn.lon)
+
+Yraw = {'CNTL': np.clip(np.diff(rc.rain.values, axis=0), 0, None).astype(np.float32),
+        'DA':   np.clip(np.diff(rd.rain.values, axis=0), 0, None).astype(np.float32)}
+Xall = {'CNTL': np.stack([cn[v].values for v in VARS], 1).astype(np.float32)[1:],
+        'DA':   np.stack([da[v].values for v in VARS], 1).astype(np.float32)[1:]}
+IM = np.nan_to_num(xr.open_dataset(OUT_NC).precip.values.astype(np.float32), nan=0.0)
+assert IM.shape == Yraw['CNTL'].shape, 'IMERG and WRF increment grids must match'
+N_FRAMES = IM.shape[0]
+N_CH, N_LEV = len(VARS) + 1, Xall['CNTL'].shape[2]
+print(f'{N_FRAMES} frames | WRF {Yraw["CNTL"].shape} | channels {N_CH} | levels {N_LEV}')
+
+def tgt_index(idx, ls): return idx + SEQ_LEN + ls - 1
+
+def split_at(s, e, ls):
+    """One rolling-origin split whose test block is [s, e). Two embargoes of `emb` frames keep
+    training targets away from the validation window and validation targets away from the test
+    inputs; `emb` is exactly the number of frames an example spans, so nothing can cross."""
+    emb = SEQ_LEN + ls
+    return dict(tr=np.arange(0, s - 2 * emb - VAL_LEN),
+                va=np.arange(s - emb - VAL_LEN, s - emb), te=np.arange(s, e))
+
+def make_folds(ls):
+    """Fold edges are derived from the embargo, not fixed in advance: with 3-hourly output the
+    embargo costs a large share of a 52-example record, so the first test block starts only once
+    MIN_TRAIN_FRAC of the examples are available for training. Folds are dropped rather than
+    allowed to shrink below MIN_TEST examples."""
+    MIN_TEST = 5
+    n_ex = N_FRAMES - SEQ_LEN - ls + 1
+    emb  = SEQ_LEN + ls
+    s0   = max(10, int(MIN_TRAIN_FRAC * n_ex)) + 2 * emb + VAL_LEN
+    assert s0 + MIN_TEST <= n_ex, (
+        f'lead {ls} step(s): only {n_ex} examples, and the embargo plus a {MIN_TRAIN_FRAC:.0%} '
+        f'training set already needs {s0}. Use a shorter lead, a smaller VAL_LEN, or hourly output.')
+    nf = max(1, min(N_FOLDS, (n_ex - s0) // MIN_TEST))
+    edges = np.linspace(s0, n_ex, nf + 1).astype(int)
+    return [split_at(int(edges[k]), int(edges[k + 1]), ls) for k in range(nf)], n_ex
+
+def check_split(sp, ls, name):
+    """No training or validation frame - input or target - may touch the test block."""
+    te0 = int(sp['te'].min())
+    for part in ('tr', 'va'):
+        assert len(sp[part]) > 0, f'{name}: empty {part}'
+        assert int(tgt_index(sp[part], ls).max()) < te0, f'{name}: a {part} TARGET reaches the test window'
+    assert int(tgt_index(sp['tr'], ls).max()) < int(sp['va'].min()), \
+        f'{name}: a training target reaches the validation window'
+    assert not set(sp['tr'].tolist()) & set(sp['va'].tolist()), f'{name}: train and validation overlap'
+    assert int(tgt_index(sp['te'], ls).max()) < N_FRAMES, f'{name}: test target past end of record'
+
+FOLDS, FIXED = {}, {}
+for ls in LEAD_STEPS:
+    FOLDS[ls], n_ex = make_folds(ls)
+    emb = SEQ_LEN + ls
+    s = max(int(FOLDS[ls][0]['te'][0]), int(0.60 * n_ex))   # held-out window, declared once and reused
+    FIXED[ls] = split_at(s, n_ex, ls)
+    print(f'lead {ls*STEP_H:g} h | {n_ex} examples | embargo {emb} frames | {len(FOLDS[ls])} folds')
+    for k, f in enumerate(FOLDS[ls]):
+        check_split(f, ls, f'lead {ls} fold {k}')
+        print(f'  fold {k}: train {f["tr"][0]}-{f["tr"][-1]} ({len(f["tr"])})  '
+              f'val {f["va"][0]}-{f["va"][-1]}  test {f["te"][0]}-{f["te"][-1]} ({len(f["te"])})')
+    check_split(FIXED[ls], ls, f'lead {ls} fixed')
+    print(f'  fixed : train 0-{FIXED[ls]["tr"][-1]} ({len(FIXED[ls]["tr"])})  '
+          f'test {FIXED[ls]["te"][0]}-{FIXED[ls]["te"][-1]} ({len(FIXED[ls]["te"])})')
+print('\nleakage assertions passed for every fold and lead')
+
+def prep_atmos(X, tr):
+    fr = np.unique(np.concatenate([np.arange(i, i + SEQ_LEN) for i in tr]))
+    med = np.nanmedian(X[fr], axis=(0, 3, 4)); valid = ~np.isnan(X[:, :1])
+    Xf = np.where(np.isnan(X), med[None, :, :, None, None], X).astype(np.float32)
+    mu = Xf[fr].mean(axis=(0, 3, 4), keepdims=True); sd = Xf[fr].std(axis=(0, 3, 4), keepdims=True) + 1e-6
+    return np.concatenate([((Xf - mu) / sd).astype(np.float32), valid.astype(np.float32)], 1)
+
+def build(tr, src, ls):
+    """Per-experiment arrays for one split. Every statistic is fitted on `tr` only."""
+    sc = float(np.log1p(IM[tgt_index(tr, ls)]).std() + 1e-6)
+    yl = (np.log1p(IM) / sc).astype(np.float32); rI = np.log1p(IM) / sc
+    out = {}
+    for e in EXPS:
+        rW = np.log1p(Yraw[e]) / sc
+        if   src == 'WRF':   rain, anchor = rW[:, None], 0
+        elif src == 'IMERG': rain, anchor = rI[:, None], 0
+        elif src == 'both':  rain, anchor = np.stack([rW, rI], 1), 1
+        else: raise ValueError(src)
+        out[e] = dict(Xn=prep_atmos(Xall[e], tr), rain=rain.astype(np.float32),
+                      yl=yl, yraw=IM, scale=sc, anchor=anchor)
+    return out
+# ---- 4. Models ----------------------------------------------------------------
+# Unchanged from phase 2, so the hourly and 3-hourly results are comparable.
+class PE(nn.Module):
+    def __init__(s, d, ml=16):
+        super().__init__(); pe = torch.zeros(ml, d); p = torch.arange(ml).float().unsqueeze(1)
+        dv = torch.exp(torch.arange(0, d, 2).float() * (-math.log(10000.0) / d))
+        pe[:, 0::2] = torch.sin(p * dv); pe[:, 1::2] = torch.cos(p * dv)
+        s.register_buffer('pe', pe.unsqueeze(0))
+    def forward(s, x): return x + s.pe[:, :x.size(1), :]
+
+def rain_with_trend(rain):
+    prev = torch.cat([rain[:, :1], rain[:, :-1]], 1)
+    return torch.cat([rain, rain - prev], 2)
+
+class Net(nn.Module):
+    def __init__(s, n_ch, n_lev, n_rain, anchor, d=64, nh=4, nl=2, dp=DROPOUT):
+        super().__init__(); s.anchor = anchor
+        s.lc = nn.Sequential(nn.Conv3d(n_ch, 24, (n_lev, 3, 3), padding=(0, 1, 1)), nn.GroupNorm(4, 24), nn.GELU())
+        s.rain_enc = nn.Sequential(nn.Conv2d(2 * n_rain, 12, 3, padding=1), nn.GroupNorm(3, 12), nn.GELU())
+        s.e1 = nn.Sequential(nn.Conv2d(36, 32, 3, stride=2, padding=1), nn.GroupNorm(4, 32), nn.GELU())
+        s.e2 = nn.Sequential(nn.Conv2d(32, d, 3, stride=2, padding=1), nn.GroupNorm(4, d), nn.GELU())
+        s.pos = PE(d)
+        s.tr = nn.TransformerEncoder(
+            nn.TransformerEncoderLayer(d, nh, d * 2, dp, batch_first=True, norm_first=True), nl)
+        s.d1 = nn.Sequential(nn.Conv2d(d + 32, 32, 3, padding=1), nn.GroupNorm(4, 32), nn.GELU())
+        s.d2 = nn.Sequential(nn.Conv2d(32 + 36, 32, 3, padding=1), nn.GroupNorm(4, 32), nn.GELU())
+        s.drop = nn.Dropout2d(dp); s.head_int = nn.Conv2d(32, 1, 1); s.head_occ = nn.Conv2d(32, 1, 1)
+    def forward(s, x, rain):
+        B, T, Cc, L, Hh, Ww = x.shape
+        z = s.lc(x.reshape(B * T, Cc, L, Hh, Ww)).squeeze(2)
+        z = torch.cat([z, s.rain_enc(rain_with_trend(rain).reshape(B * T, -1, Hh, Ww))], 1)
+        e1 = s.e1(z); e2 = s.e2(e1); _, Cb, Hb, Wb = e2.shape
+        tok = e2.view(B, T, Cb, Hb, Wb).permute(0, 3, 4, 1, 2).reshape(B * Hb * Wb, T, Cb)
+        ctx = s.tr(s.pos(tok))[:, -1, :].view(B, Hb, Wb, Cb).permute(0, 3, 1, 2)
+        e1l = e1.view(B, T, 32, *e1.shape[-2:])[:, -1]; zl = z.view(B, T, 36, Hh, Ww)[:, -1]
+        up = lambda a, hw: F.interpolate(a, size=hw, mode='bilinear', align_corners=False)
+        d1 = s.d1(torch.cat([up(ctx, e1l.shape[-2:]), e1l], 1))
+        d2 = s.drop(s.d2(torch.cat([up(d1, (Hh, Ww)), zl], 1)))
+        return s.head_occ(d2).squeeze(1), rain[:, -1, s.anchor] + s.head_int(d2).squeeze(1)
+
+def _blk(i, o):
+    return nn.Sequential(nn.Conv2d(i, o, 3, padding=1), nn.GroupNorm(8, o), nn.GELU(),
+                         nn.Conv2d(o, o, 3, padding=1), nn.GroupNorm(8, o), nn.GELU())
+
+class UNet(nn.Module):
+    """Time, variables and levels stacked as channels - no explicit temporal or vertical
+    structure. That is the point of the baseline."""
+    def __init__(s, n_ch, n_lev, n_rain, anchor, b=UNET_BASE, dp=DROPOUT):
+        super().__init__(); s.anchor = anchor
+        cin = SEQ_LEN * n_ch * n_lev + SEQ_LEN * 2 * n_rain
+        s.inp = nn.Sequential(nn.Conv2d(cin, b, 1), nn.GroupNorm(8, b), nn.GELU())
+        s.e1, s.e2, s.e3 = _blk(b, b), _blk(b, 2 * b), _blk(2 * b, 4 * b)
+        s.bott = _blk(4 * b, 4 * b); s.pool = nn.MaxPool2d(2)
+        s.d3, s.d2, s.d1 = _blk(8 * b, 2 * b), _blk(4 * b, b), _blk(2 * b, b)
+        s.drop = nn.Dropout2d(dp); s.head_int = nn.Conv2d(b, 1, 1); s.head_occ = nn.Conv2d(b, 1, 1)
+    def forward(s, x, rain):
+        B, T, C, L, H, W = x.shape
+        z = s.inp(torch.cat([x.reshape(B, T * C * L, H, W), rain_with_trend(rain).reshape(B, -1, H, W)], 1))
+        e1 = s.e1(z); e2 = s.e2(s.pool(e1)); e3 = s.e3(s.pool(e2)); bt = s.bott(s.pool(e3))
+        up = lambda a, ref: F.interpolate(a, size=ref.shape[-2:], mode='bilinear', align_corners=False)
+        d3 = s.d3(torch.cat([up(bt, e3), e3], 1))
+        d2 = s.d2(torch.cat([up(d3, e2), e2], 1))
+        d1 = s.drop(s.d1(torch.cat([up(d2, e1), e1], 1)))
+        return s.head_occ(d1).squeeze(1), rain[:, -1, s.anchor] + s.head_int(d1).squeeze(1)
+
+def make_model(kind, n_rain, anchor):
+    return (Net if kind == 'transformer' else UNet)(N_CH, N_LEV, n_rain, anchor).to(device)
+
+class MultiDS(Dataset):
+    def __init__(s, sources, ls, crop=None):
+        s.sources, s.ls, s.crop = sources, ls, crop
+        s.items = [(k, int(i)) for k, (*_, idx) in enumerate(sources) for i in idx]
+    def __len__(s): return len(s.items)
+    def __getitem__(s, k):
+        si, i = s.items[k]; Xn, rain, yl, yraw, _ = s.sources[si]
+        ti = i + SEQ_LEN + s.ls - 1
+        x, rh = Xn[i:i + SEQ_LEN], rain[i:i + SEQ_LEN]; t, raw = yl[ti], yraw[ti]
+        if s.crop:
+            ch, cw = s.crop
+            a = np.random.randint(0, x.shape[-2] - ch + 1); b = np.random.randint(0, x.shape[-1] - cw + 1)
+            x, rh = x[..., a:a + ch, b:b + cw], rh[..., a:a + ch, b:b + cw]
+            t, raw = t[a:a + ch, b:b + cw], raw[a:a + ch, b:b + cw]
+        f = lambda v: torch.from_numpy(np.ascontiguousarray(v))
+        return f(x), f(rh), f(t), f(raw)
+
+print('parameters (1 rain source):')
+for kind in ARCHS_FINAL:
+    print(f'  {kind:<11} {sum(p.numel() for p in make_model(kind,1,0).parameters()):>9,}')
+# ---- 5. Training, inference, calibration, baselines, metrics -------------------
+def train(kind, Dd, sp, ls, seed):
+    set_seed(seed)
+    n_rain, anchor = Dd['CNTL']['rain'].shape[1], Dd['CNTL']['anchor']
+    st = [(Dd[e]['Xn'], Dd[e]['rain'], Dd[e]['yl'], Dd[e]['yraw'], sp['tr']) for e in EXPS]
+    sv = [(Dd[e]['Xn'], Dd[e]['rain'], Dd[e]['yl'], Dd[e]['yraw'], sp['va']) for e in EXPS]
+    m   = make_model(kind, n_rain, anchor)
+    opt = torch.optim.AdamW(m.parameters(), lr=LR, weight_decay=WD)
+    sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=EPOCHS, eta_min=1e-5)
+    tl  = DataLoader(MultiDS(st, ls, crop=CROP), batch_size=BATCH, shuffle=True)
+    vl  = DataLoader(MultiDS(sv, ls), batch_size=2)
+    bce = nn.BCEWithLogitsLoss(); best, bs = np.inf, None
+    def bl(o, i_, t, raw):
+        w = (raw >= WET).float()
+        return bce(o, w) + ((((i_ - t) ** 2) * w).sum() / w.sum() if w.sum() > 0 else 0)
+    for ep in range(EPOCHS):
+        m.train()
+        for x, rh, t, raw in tl:
+            x, rh, t, raw = x.to(device), rh.to(device), t.to(device), raw.to(device)
+            opt.zero_grad(); o, i_ = m(x, rh); l = bl(o, i_, t, raw)
+            if torch.isnan(l): continue
+            l.backward(); nn.utils.clip_grad_norm_(m.parameters(), 1.0); opt.step()
+        sch.step(); m.eval(); v = 0.0
+        with torch.no_grad():
+            for x, rh, t, raw in vl:
+                x, rh, t, raw = x.to(device), rh.to(device), t.to(device), raw.to(device)
+                o, i_ = m(x, rh); v += float(bl(o, i_, t, raw))
+        v /= max(len(vl), 1)
+        if ep >= MIN_SEL_EPOCH and v < best: best, bs = v, copy.deepcopy(m.state_dict())
+    if bs is None: bs = copy.deepcopy(m.state_dict())
+    m.load_state_dict(bs); return m
+
+@torch.no_grad()
+def infer(m, Dd, e, idx, tau=0.5):
+    m.eval(); out = []
+    for i in idx:
+        i = int(i)
+        x  = torch.from_numpy(Dd[e]['Xn'][i:i + SEQ_LEN])[None].to(device)
+        rh = torch.from_numpy(Dd[e]['rain'][i:i + SEQ_LEN])[None].to(device)
+        o, i_ = m(x, rh)
+        r = np.expm1(np.clip(i_[0].cpu().numpy(), 0, None) * Dd[e]['scale'])
+        out.append(np.where(torch.sigmoid(o)[0].cpu().numpy() >= tau, r, 0.0))
+    return np.clip(np.array(out), 0, None).astype(np.float32)
+
+def cal_gain(pred, truth):
+    best, err = 1.0, np.inf
+    for g in GAINS:
+        e_ = sum(abs(((pred * g) >= t).sum() / max((truth >= t).sum(), 1) - 1.0)
+                 for t in (THR_LOW, THR_HI, 2 * THR_HI))
+        if e_ < err: err, best = e_, float(g)
+    return best
+
+def cal_tau(m, Dd, e, va, ls):
+    truth = IM[tgt_index(va, ls)]; obs = max(int((truth >= THR_LOW).sum()), 1)
+    best, err = 0.5, np.inf
+    for tau in np.arange(0.05, 0.96, 0.05):
+        fb = (infer(m, Dd, e, va, tau) >= THR_LOW).sum() / obs
+        if abs(fb - 1) < err: err, best = abs(fb - 1), float(tau)
+    return best
+
+def run(kind, src, sp, ls, seeds, verbose=False):
+    Dd = build(sp['tr'], src, ls); preds = {e: [] for e in EXPS}
+    for sd in seeds:
+        m = train(kind, Dd, sp, ls, sd)
+        for e in EXPS:
+            tau = cal_tau(m, Dd, e, sp['va'], ls)
+            g   = cal_gain(infer(m, Dd, e, sp['va'], tau), IM[tgt_index(sp['va'], ls)])
+            preds[e].append(infer(m, Dd, e, sp['te'], tau) * g)
+        if verbose: print(f'    {kind} [{src}] seed {sd} done')
+    return {e: np.mean(preds[e], 0) for e in EXPS}
+
+# -- baselines ------------------------------------------------------------------
+def est_shift(a, b):
+    best, bs, bf = -np.inf, (0, 0), b.ravel()
+    for dy in range(-MAX_SHIFT, MAX_SHIFT + 1):
+        for dx in range(-MAX_SHIFT, MAX_SHIFT + 1):
+            v = np.corrcoef(ndshift(a, (dy, dx), order=0, mode='constant', cval=0.0).ravel(), bf)[0, 1]
+            if np.isfinite(v) and v > best: best, bs = v, (dy, dx)
+    return bs
+
+def advected(idx, ls):
+    out = []
+    for i in idx:
+        t = int(i) + SEQ_LEN - 1
+        dy, dx = est_shift(np.log1p(IM[t - 1]), np.log1p(IM[t]))
+        out.append(ndshift(IM[t], (dy * ls, dx * ls), order=0, mode='constant', cval=0.0))
+    return np.clip(np.array(out), 0, None).astype(np.float32)
+
+def blur_rescale(e, sp, ls):
+    """Smoothed and rescaled WRF - the baseline that matters. Blur width chosen by validation
+    RMSE, gain by validation frequency bias. Nothing is fitted on the test window."""
+    va_t, te_t = tgt_index(sp['va'], ls), tgt_index(sp['te'], ls)
+    truth_va, wrf_va = IM[va_t], Yraw[e][va_t]
+    best, err = (0.0, 1.0), np.inf
+    for sig in SIGMAS:
+        b = wrf_va if sig == 0 else np.stack([gaussian_filter(x, sig) for x in wrf_va])
+        g = cal_gain(b, truth_va); v = float(np.sqrt(np.mean((b * g - truth_va) ** 2)))
+        if v < err: err, best = v, (sig, g)
+    sig, g = best
+    if sig >= SIGMAS[-1] or g <= GAINS[0] or g >= GAINS[-1]:
+        print(f'    note: blur+gain hit a grid edge (sigma {sig}, gain {g:.2f}) - widen SIGMAS/GAINS')
+    wrf_te = Yraw[e][te_t]
+    out = wrf_te if sig == 0 else np.stack([gaussian_filter(x, sig) for x in wrf_te])
+    return (out * g).astype(np.float32), sig, g
+
+# -- metrics --------------------------------------------------------------------
+def rmse(a, b): return float(np.sqrt(np.mean((a - b) ** 2)))
+def corr(a, b):
+    with np.errstate(invalid='ignore', divide='ignore'):
+        r = [np.corrcoef(a[i].ravel(), b[i].ravel())[0, 1] for i in range(len(a))]
+    return float(np.nanmean(r)) if np.isfinite(r).any() else np.nan
+def cat(p, t, thr):
+    P, T = p >= thr, t >= thr
+    h, mi, fa = int((P & T).sum()), int((~P & T).sum()), int((P & ~T).sum())
+    return h / max(h + mi + fa, 1), (h + fa) / max(h + mi, 1)
+def fss(p, t, thr, win=5):
+    o = []
+    for i in range(len(p)):
+        pf = uniform_filter((p[i] >= thr).astype(float), size=win)
+        tf = uniform_filter((t[i] >= thr).astype(float), size=win)
+        n_, d_ = np.mean((pf - tf) ** 2), np.mean(pf ** 2) + np.mean(tf ** 2)
+        if d_ > 1e-10: o.append(1 - n_ / d_)
+    return float(np.mean(o)) if o else np.nan
+def boot(a, b, t, n=2000, seed=0):
+    rng = np.random.default_rng(seed); T = len(t); d = []
+    for _ in range(n):
+        k = rng.integers(0, T, T)
+        d.append(np.sqrt(np.mean((b[k] - t[k]) ** 2)) - np.sqrt(np.mean((a[k] - t[k]) ** 2)))
+    return float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
+def scores(v, t):
+    c1, f1 = cat(v, t, THR_LOW); c2, _ = cat(v, t, THR_HI)
+    return dict(RMSE=rmse(v, t), Bias=float(np.mean(v - t)), Corr=corr(v, t),
+                CSIlow=c1, FBiaslow=f1, CSIhi=c2,
+                FSS1=fss(v, t, THR_LOW, 1), FSS5=fss(v, t, THR_LOW, 5),
+                FSS9=fss(v, t, THR_LOW, 9), FSShi5=fss(v, t, THR_HI, 5))
+print('helpers defined')
+# ---- 6. Cross-validation and the pre-committed rules --------------------------
+RULE = (
+ 'SELECTION RULE (fixed before any CV result is computed): for each architecture choose the rain\n'
+ 'history source with the lowest CV RMSE against IMERG, averaged over folds, leads and both input\n'
+ 'experiments. If the WRF source is within 0.01 mm of the best, choose WRF - it is the only\n'
+ 'operationally available configuration.\n\n'
+ 'SUCCESS CRITERION (fixed before any CV result is computed): the learned model counts as an\n'
+ 'improvement only if it beats blurred+rescaled WRF on RMSE in at least 6 of the 8 CV comparisons\n'
+ '(4 folds x 2 input experiments, at the shortest lead), OR improves FSS at the higher threshold\n'
+ 'with a 95% bootstrap interval excluding zero. Otherwise the phase-2 conclusion stands.')
+print(RULE, '\n')
+
+rows, t0 = [], time.time()
+n_total = len(ARCHS_CV) * len(RAIN_SOURCES) * len(LEAD_STEPS) * N_FOLDS; n_done = 0
+BLUR_CV = {}
+
+for ls in LEAD_STEPS:
+    for fk, f in enumerate(FOLDS[ls]):
+        truth = IM[tgt_index(f['te'], ls)]
+        for e in EXPS:
+            br, sig, g = blur_rescale(e, f, ls); BLUR_CV[(ls, fk, e)] = br
+            rows += [dict(model='zero', source='-', lead=ls * STEP_H, fold=fk, exp=e,
+                          rmse=rmse(np.zeros_like(truth), truth), fsshi=fss(np.zeros_like(truth), truth, THR_HI)),
+                     dict(model='WRF raw', source='-', lead=ls * STEP_H, fold=fk, exp=e,
+                          rmse=rmse(Yraw[e][tgt_index(f['te'], ls)], truth),
+                          fsshi=fss(Yraw[e][tgt_index(f['te'], ls)], truth, THR_HI)),
+                     dict(model='WRF blur+gain', source='-', lead=ls * STEP_H, fold=fk, exp=e,
+                          rmse=rmse(br, truth), fsshi=fss(br, truth, THR_HI), sigma=sig, gain=g),
+                     dict(model='IMERG persistence', source='-', lead=ls * STEP_H, fold=fk, exp=e,
+                          rmse=rmse(IM[tgt_index(f['te'], ls) - ls], truth),
+                          fsshi=fss(IM[tgt_index(f['te'], ls) - ls], truth, THR_HI))]
+        adv = advected(f['te'], ls)
+        for e in EXPS:
+            rows.append(dict(model='IMERG advected', source='-', lead=ls * STEP_H, fold=fk, exp=e,
+                             rmse=rmse(adv, truth), fsshi=fss(adv, truth, THR_HI)))
+
+CVP = {}
+for kind in ARCHS_CV:
+    for src in RAIN_SOURCES:
+        for ls in LEAD_STEPS:
+            for fk, f in enumerate(FOLDS[ls]):
+                P = run(kind, src, f, ls, range(N_SEEDS_CV))
+                truth = IM[tgt_index(f['te'], ls)]
+                for e in EXPS:
+                    CVP[(kind, src, ls, fk, e)] = P[e]
+                    rows.append(dict(model=kind, source=src, lead=ls * STEP_H, fold=fk, exp=e,
+                                     rmse=rmse(P[e], truth), fsshi=fss(P[e], truth, THR_HI)))
+                pd.DataFrame(rows).to_csv(CV_CSV, index=False)
+                n_done += 1; el = (time.time() - t0) / 60
+                print(f'  [{n_done:>2}/{n_total}] {kind:<11} {src:<5} lead {ls*STEP_H:g} h fold {fk}  '
+                      f'CNTL {rows[-2]["rmse"]:.3f}  DA {rows[-1]["rmse"]:.3f}   '
+                      f'{el:.1f} min, ~{el/n_done*(n_total-n_done):.0f} min left')
+
+cv = pd.DataFrame(rows)
+mean_of = lambda mdl, src: cv[(cv.model == mdl) & (cv.source == src)]['rmse'].mean()
+
+print('\n' + '=' * 104)
+print(f'CROSS-VALIDATED RMSE AGAINST IMERG ({N_FOLDS} folds, leads {[l*STEP_H for l in LEAD_STEPS]} h, '
+      f'{N_SEEDS_CV}-seed)')
+print('=' * 104)
+print(cv.pivot_table(index=['model', 'source'], columns='lead', values='rmse', aggfunc='mean')
+        .to_string(float_format=lambda x: f'{x:9.3f}'))
+print('=' * 104)
+
+MEANS = {(k, s): mean_of(k, s) for k in ARCHS_CV for s in RAIN_SOURCES}
+SELECTED = {}
+for kind in ARCHS_CV:
+    best = min(RAIN_SOURCES, key=lambda s: MEANS[(kind, s)])
+    if MEANS[(kind, 'WRF')] - MEANS[(kind, best)] <= 0.01: best = 'WRF'
+    SELECTED[kind] = best
+for kind in ARCHS_FINAL:
+    SELECTED.setdefault(kind, SELECTED[ARCHS_CV[0]])
+print('\nselected by rule:', SELECTED)
+
+# -- the success criterion, evaluated exactly as written ------------------------
+ls0, kind0, src0 = LEAD_STEPS[0], ARCHS_CV[0], SELECTED[ARCHS_CV[0]]
+beat = sum(int(rmse(CVP[(kind0, src0, ls0, fk, e)], IM[tgt_index(FOLDS[ls0][fk]['te'], ls0)])
+               < rmse(BLUR_CV[(ls0, fk, e)], IM[tgt_index(FOLDS[ls0][fk]['te'], ls0)]))
+           for fk in range(N_FOLDS) for e in EXPS)
+print(f'\nRMSE: {kind0} [{src0}] beat blur+gain in {beat} of {N_FOLDS*len(EXPS)} CV comparisons '
+      f'at lead {ls0*STEP_H:g} h  (>= 6 required)')
+fss_win = 0
+for fk in range(N_FOLDS):
+    for e in EXPS:
+        t = IM[tgt_index(FOLDS[ls0][fk]['te'], ls0)]
+        a = fss(CVP[(kind0, src0, ls0, fk, e)], t, THR_HI); b = fss(BLUR_CV[(ls0, fk, e)], t, THR_HI)
+        fss_win += int(a > b)
+        print(f'  fold {fk} {e}: FSS(high) model {a:.3f}  blur {b:.3f}')
+print(f'\nCRITERION MET: {beat >= 6 or fss_win >= 7}   '
+      f'(RMSE {beat}/8, FSS-high {fss_win}/8; the bootstrap test below is the formal one)')
+print(f'CV results saved to {CV_CSV}')
+# ---- 7. Held-out evaluation ----------------------------------------------------
+FP = {}
+t0 = time.time()
+for ls in LEAD_STEPS:
+    for kind in ARCHS_FINAL:
+        for src in sorted({SELECTED[kind], 'WRF'}):
+            FP[(kind, src, ls)] = run(kind, src, FIXED[ls], ls, range(N_SEEDS_FINAL), verbose=True)
+            np.savez_compressed(FINAL_NPZ, **{f'{k}__{s}__{int(l*STEP_H)}h__{e}': a
+                                              for (k, s, l), d_ in FP.items() for e, a in d_.items()})
+            print(f'  {kind} [{src}] lead {ls*STEP_H:g} h finished ({(time.time()-t0)/60:.1f} min)')
+
+all_rows = []
+for ls in LEAD_STEPS:
+    sp = FIXED[ls]; truth = IM[tgt_index(sp['te'], ls)]
+    BASE_F = {'zero': np.zeros_like(truth), 'IMERG persistence': IM[tgt_index(sp['te'], ls) - ls],
+              'IMERG advected': advected(sp['te'], ls)}
+    for e in EXPS:
+        BASE_F[f'WRF {e} raw'] = Yraw[e][tgt_index(sp['te'], ls)]
+        BASE_F[f'WRF {e} blur+gain'] = blur_rescale(e, sp, ls)[0]
+    AI_F = {f'{k} [{s}] ({e} in)': FP[(k, s, ls)][e] for (k, s, l) in FP if l == ls for e in EXPS}
+    for n_, v in {**BASE_F, **AI_F}.items():
+        all_rows.append(dict(lead=ls * STEP_H, field=n_, **scores(v, truth)))
+
+    print('\n' + '=' * 110)
+    print(f'HELD OUT, LEAD {ls*STEP_H:g} h  ({len(sp["te"])} windows, {N_SEEDS_FINAL}-seed ensembles)')
+    print('=' * 110)
+    print(pd.DataFrame({n_: scores(v, truth) for n_, v in {**BASE_F, **AI_F}.items()}).T
+            .to_string(float_format=lambda x: f'{x:8.3f}'))
+    print('\n95% bootstrap CI of the RMSE improvement over blurred+rescaled WRF '
+          '(positive = model better; * = interval excludes zero)')
+    for n_, v in AI_F.items():
+        e = 'CNTL' if '(CNTL in)' in n_ else 'DA'
+        ci = boot(v, BASE_F[f'WRF {e} blur+gain'], truth)
+        print(f'  {n_:<34} [{ci[0]:+.3f}, {ci[1]:+.3f}]' + ('  *' if ci[0] > 0 else ''))
+
+pd.DataFrame(all_rows).to_csv(FINAL_CSV, index=False)
+print(f'\nsaved {FINAL_CSV} and {FINAL_NPZ}')
+print('\nDownload from the version Output tab: phase3_cv.csv, phase3_final.csv, '
+      'phase3_predictions.npz, imerg_aligned.nc')
+## How to read the results
+
+**The comparison that decides everything is the model against `WRF blur+gain`,** not against raw
+WRF. Raw WRF places an intense cyclone in the wrong place, so almost anything beats it on RMSE -
+a zero-rain forecast does. Blurring and rescaling is what a statistician would do in ten minutes
+with no network, and phase 2 showed it matches the network. If the starred bootstrap intervals are
+absent again, hourly data did not change the answer, and that is a publishable result in itself.
+
+**Read FSS and frequency bias next to RMSE, never alone.** Phase 2's defensible gains were in
+heavy-rain spatial skill and rain-area bias, not error. `FSS1`, `FSS5`, `FSS9` give the
+neighbourhood size at which the forecast becomes useful; that number, in km, is the honest headline.
+
+**Short leads are where this should pay off.** At 1 h, IMERG persistence is extremely strong -
+the atmosphere barely changes. Expect the model to lose there and gain at 3-6 h. If it loses at
+every lead, the input, not the architecture, is the limit.
+
+**Sanity check before believing anything.** Run this notebook once on the 3-hourly data. The
+lead-3 h numbers should land near the phase-2 table (transformer [WRF] DA in, RMSE about 4.5,
+FSS5 about 0.56). If they do not, the splits or the alignment changed, not the science.

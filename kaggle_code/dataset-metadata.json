@@ -1,0 +1,6 @@
+{
+  "title": "ERA5 cyclone generalisation code",
+  "id": "nirmitpujara/era5-cyclone-code",
+  "licenses": [{ "name": "CC0-1.0" }],
+  "description": "Sequence and patch sampling code for the leave-one-storm-out ERA5 rainfall nowcasting experiments. Kept separate from the 2 GB data dataset so code can be versioned without re-uploading the arrays."
+}

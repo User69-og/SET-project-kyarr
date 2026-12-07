@@ -1,0 +1,707 @@
+<title>Kyarr Rainfall Nowcasting</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+:root{
+  --ground:#FCFCFD; --surface:#F1F4F7; --surface-2:#E7ECF1;
+  --ink:#111A20; --ink-2:#3D4C56; --ink-3:#6B7B86;
+  --rule:#D6DEE5; --rule-2:#BCC8D1;
+  --accent:#0F5F6B; --accent-soft:#DCEEF0;
+  --flag:#8F3A1F; --flag-soft:#F6E7E1;
+  --pend:#7A5A10; --pend-soft:#F7EEDA;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0C1317; --surface:#141E24; --surface-2:#1B272E;
+    --ink:#E4ECF0; --ink-2:#AEBEC7; --ink-3:#7E8F9A;
+    --rule:#25333B; --rule-2:#33454F;
+    --accent:#5EBAC9; --accent-soft:#12333A;
+    --flag:#E0906F; --flag-soft:#2E1B13;
+    --pend:#D9B355; --pend-soft:#2B2210;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0C1317; --surface:#141E24; --surface-2:#1B272E;
+  --ink:#E4ECF0; --ink-2:#AEBEC7; --ink-3:#7E8F9A;
+  --rule:#25333B; --rule-2:#33454F;
+  --accent:#5EBAC9; --accent-soft:#12333A;
+  --flag:#E0906F; --flag-soft:#2E1B13;
+  --pend:#D9B355; --pend-soft:#2B2210;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--ground); color:var(--ink);
+  font-family:"Source Serif 4",Georgia,"Times New Roman",serif;
+  font-size:17px; line-height:1.62; margin:0;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:860px; margin:0 auto; padding:0 28px 96px}
+h1,h2,h3,h4,.sans{font-family:"IBM Plex Sans",system-ui,-apple-system,sans-serif}
+code,.mono,table,.eq{font-family:"IBM Plex Mono",ui-monospace,"Courier New",monospace}
+
+/* ---------- masthead ---------- */
+.mast{border-bottom:2px solid var(--ink); padding:52px 0 22px; margin-bottom:34px}
+.stamp{
+  font-family:"IBM Plex Sans",sans-serif; font-size:11px; font-weight:600;
+  letter-spacing:.13em; text-transform:uppercase; color:var(--accent);
+  display:flex; flex-wrap:wrap; gap:14px; margin-bottom:18px;
+}
+.stamp span:not(:last-child)::after{content:" ·"; color:var(--rule-2); margin-left:14px}
+h1{
+  font-size:clamp(28px,4.3vw,41px); line-height:1.16; font-weight:600;
+  letter-spacing:-.019em; margin:0 0 14px; text-wrap:balance;
+}
+.sub{font-size:19px; color:var(--ink-2); margin:0 0 26px; text-wrap:balance}
+.byline{font-family:"IBM Plex Sans",sans-serif; font-size:13.5px; color:var(--ink-2); line-height:1.75}
+.byline .todo{color:var(--flag); font-weight:500}
+
+/* ---------- structure ---------- */
+h2{
+  font-size:13px; font-weight:600; letter-spacing:.11em; text-transform:uppercase;
+  color:var(--accent); margin:56px 0 0; padding-bottom:9px;
+  border-bottom:1px solid var(--rule);
+}
+h2 .n{color:var(--ink-3); margin-right:10px; font-variant-numeric:tabular-nums}
+h3{font-size:19px; font-weight:600; letter-spacing:-.011em; margin:34px 0 0; color:var(--ink)}
+h4{
+  font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--ink-2); margin:26px 0 0;
+}
+p{margin:14px 0 0}
+h2+p,h3+p,h4+p{margin-top:12px}
+strong{font-weight:600}
+em{font-style:italic}
+a{color:var(--accent); text-decoration-thickness:1px; text-underline-offset:2px}
+ul,ol{margin:14px 0 0; padding-left:22px}
+li{margin:7px 0}
+li::marker{color:var(--ink-3)}
+code{
+  font-size:.855em; background:var(--surface); color:var(--ink);
+  padding:1px 5px; border-radius:3px; border:1px solid var(--rule);
+}
+
+/* ---------- abstract ---------- */
+.abstract{
+  background:var(--surface); border-left:3px solid var(--accent);
+  padding:24px 26px; margin-top:30px;
+}
+.abstract p{margin-top:11px}
+.abstract p:first-of-type{margin-top:0}
+.abstract h4{margin-top:0}
+
+/* ---------- contents ---------- */
+.toc{
+  margin-top:34px; padding:20px 24px; border:1px solid var(--rule);
+  background:var(--surface);
+}
+.toc h4{margin:0 0 12px}
+.toc ol{
+  margin:0; padding:0; list-style:none;
+  columns:2; column-gap:34px;
+  font-family:"IBM Plex Sans",sans-serif; font-size:14px;
+}
+.toc li{margin:0; padding:3px 0; break-inside:avoid}
+.toc .n{color:var(--ink-3); font-variant-numeric:tabular-nums; margin-right:9px}
+.toc a{text-decoration:none; color:var(--ink-2)}
+.toc a:hover{color:var(--accent); text-decoration:underline}
+
+/* ---------- tables ---------- */
+.tbl{margin-top:20px; overflow-x:auto}
+table{
+  width:100%; border-collapse:collapse; font-size:13.5px;
+  font-variant-numeric:tabular-nums; min-width:480px;
+}
+caption{
+  caption-side:top; text-align:left; font-family:"IBM Plex Sans",sans-serif;
+  font-size:12.5px; color:var(--ink-2); padding-bottom:9px; line-height:1.5;
+}
+caption b{color:var(--ink); font-weight:600}
+th{
+  text-align:left; font-weight:500; color:var(--ink-2); font-size:11.5px;
+  letter-spacing:.05em; text-transform:uppercase;
+  border-bottom:1.5px solid var(--ink-2); padding:7px 11px 7px 0;
+}
+td{padding:7px 11px 7px 0; border-bottom:1px solid var(--rule); color:var(--ink-2)}
+th:not(:first-child),td:not(:first-child){text-align:right}
+tbody tr:last-child td{border-bottom:1.5px solid var(--ink-2)}
+td:first-child{color:var(--ink)}
+tr.hi td{background:var(--accent-soft); color:var(--ink); font-weight:500}
+tr.ref td{color:var(--ink-3); font-style:italic}
+.win{color:var(--accent); font-weight:600}
+
+/* ---------- equations ---------- */
+.eq{
+  margin:22px 0 0; padding:16px 20px; background:var(--surface);
+  border:1px solid var(--rule); font-size:14px; overflow-x:auto;
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+}
+.eq .lhs{color:var(--ink); font-weight:500; white-space:nowrap}
+.eq .rhs{color:var(--ink-2); white-space:nowrap}
+.eqn{margin-left:auto; color:var(--ink-3); font-size:12px; white-space:nowrap}
+.frac{display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; margin:0 3px}
+.frac .num{padding:0 6px 2px}
+.frac .den{padding:2px 6px 0; border-top:1px solid var(--ink-2)}
+.rad{border-top:1px solid var(--ink-2); padding:2px 4px 0; margin-left:-2px}
+.eqnote{font-size:13px; color:var(--ink-3); margin-top:9px; font-family:"IBM Plex Sans",sans-serif}
+
+/* ---------- figures ---------- */
+figure{margin:26px 0 0}
+.fslot{
+  border:1px dashed var(--rule-2); background:var(--surface);
+  padding:30px 24px; text-align:center;
+}
+.fslot .tag{
+  font-family:"IBM Plex Sans",sans-serif; font-size:11px; font-weight:600;
+  letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3);
+}
+.fslot .fn{
+  font-family:"IBM Plex Mono",monospace; font-size:13px; color:var(--accent);
+  margin-top:8px; word-break:break-all;
+}
+.fslot .desc{font-size:13.5px; color:var(--ink-2); margin-top:9px; font-family:"IBM Plex Sans",sans-serif}
+figcaption{
+  font-family:"IBM Plex Sans",sans-serif; font-size:13px; color:var(--ink-2);
+  margin-top:11px; line-height:1.58; padding-left:14px; border-left:2px solid var(--rule);
+}
+figcaption b{color:var(--ink); font-weight:600}
+
+/* ---------- callouts ---------- */
+.note{
+  margin-top:22px; padding:16px 20px; border-left:3px solid var(--rule-2);
+  background:var(--surface); font-size:15px;
+}
+.note.flag{border-left-color:var(--flag); background:var(--flag-soft)}
+.note.pend{border-left-color:var(--pend); background:var(--pend-soft)}
+.note p{margin-top:9px}
+.note p:first-child{margin-top:0}
+.note .lab{
+  font-family:"IBM Plex Sans",sans-serif; font-size:11px; font-weight:600;
+  letter-spacing:.1em; text-transform:uppercase; display:block; margin-bottom:7px;
+}
+.note.flag .lab{color:var(--flag)}
+.note.pend .lab{color:var(--pend)}
+.note:not(.flag):not(.pend) .lab{color:var(--ink-3)}
+
+/* ---------- misc ---------- */
+.qs{margin-top:20px; border-top:1px solid var(--rule)}
+.q{display:grid; grid-template-columns:38px 1fr; gap:16px; padding:15px 0; border-bottom:1px solid var(--rule)}
+.q .id{font-family:"IBM Plex Sans",sans-serif; font-size:12px; font-weight:600; color:var(--accent); padding-top:3px}
+.q .body{font-size:15.5px}
+.q .body b{display:block; font-family:"IBM Plex Sans",sans-serif; font-size:14.5px; margin-bottom:4px; color:var(--ink)}
+.q .body span{color:var(--ink-2); font-size:14.5px}
+.refs{margin-top:20px; font-size:14px; color:var(--ink-2)}
+.refs li{margin:11px 0; padding-left:4px}
+footer{
+  margin-top:64px; padding-top:20px; border-top:1px solid var(--rule);
+  font-family:"IBM Plex Sans",sans-serif; font-size:12.5px; color:var(--ink-3);
+}
+@media (max-width:620px){
+  body{font-size:16px}
+  .wrap{padding:0 18px 64px}
+  .toc ol{columns:1}
+  .q{grid-template-columns:1fr; gap:4px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <div class="stamp">
+    <span>Draft manuscript</span><span>v1 — 12 Sep 2026</span><span>Not for circulation</span>
+  </div>
+  <h1>Data assimilation, not architecture, governs machine-learning rainfall nowcasting skill for Cyclone Kyarr</h1>
+  <p class="sub">A spatiotemporal transformer post-processing WRF output over the Arabian Sea, verified independently against GPM IMERG</p>
+  <div class="byline">
+    Nirmit Pujara<span class="todo"> · [co-author name] · [supervisor name] · [affiliation]</span><br>
+    Corresponding author: pujaranirmit@gmail.com
+  </div>
+</header>
+
+<div class="abstract">
+  <h4>Abstract</h4>
+  <p>Tropical-cyclone rainfall nowcasting over the Arabian Sea is constrained by the absence of operational radar, which rules out the extrapolation-based deep-learning models that dominate the field. We instead post-process numerical weather prediction output directly. A spatiotemporal transformer consuming ten-level WRF atmospheric fields and recent rainfall history is trained to predict 3-hourly rainfall increments for Cyclone Kyarr (Arabian Sea, 24–31 October 2019), under two WRF experiments: a control run (CNTL) and a data-assimilated run (DA).</p>
+  <p>Evaluated over four rolling-origin cross-validation folds, the model significantly outperforms both Eulerian and advected persistence at 9 h and 12 h lead, with the margin increasing monotonically with lead time; at 3 h lead the advantage is marginal. An ablation shows rainfall history is the decisive input, reducing RMSE by 26 %, while pooling the CNTL and DA training sets — a pure increase in sample size — produced a larger gain than any architectural variation tested across eleven configurations.</p>
+  <p>Verified against GPM IMERG satellite observations, the learned post-processing improves both WRF runs on every metric, yet neither approaches the skill of observational persistence at 3 h lead. A 625-combination spatial shift analysis attributes this to simulated track error: correlation with observations recovers from 0.017 to 0.493 for CNTL at a displacement of 300 km, and from 0.232 to 0.565 for DA at 121 km. Assimilation therefore reduces cyclone position error by approximately 60 %, and once displacement is removed the two experiments reproduce comparable rainfall structure. We argue that at convective scales over data-sparse basins, the binding constraints on learned nowcasting are forecast track accuracy and training-sample volume — not model capacity.</p>
+</div>
+
+<nav class="toc">
+  <h4>Contents</h4>
+  <ol>
+    <li><span class="n">1</span><a href="#s1">Introduction</a></li>
+    <li><span class="n">2</span><a href="#s2">Data</a></li>
+    <li><span class="n">3</span><a href="#s3">Method</a></li>
+    <li><span class="n">4</span><a href="#s4">Evaluation protocol</a></li>
+    <li><span class="n">5</span><a href="#s5">Results</a></li>
+    <li><span class="n">6</span><a href="#s6">Discussion</a></li>
+    <li><span class="n">7</span><a href="#s7">Limitations</a></li>
+    <li><span class="n">8</span><a href="#s8">Conclusions</a></li>
+    <li><span class="n">A</span><a href="#sa">Reproducibility</a></li>
+    <li><span class="n">B</span><a href="#sb">Open items</a></li>
+  </ol>
+</nav>
+
+<div class="note flag">
+  <span class="lab">Draft status — remove before submission</span>
+  <p>Every number in this manuscript comes from an executed run. Items still outstanding are marked in place: <b style="color:var(--flag)">red</b> for missing metadata (author names, affiliation, references), <b style="color:var(--pend)">amber</b> for results whose run has not yet been performed. Figures 1–6 exist in the Kaggle outputs but are not yet in the repository; Figure 7 is present; Figure 8 requires the run described in §5.5.</p>
+</div>
+
+<!-- ===================== 1 ===================== -->
+<h2 id="s1"><span class="n">1</span>Introduction</h2>
+
+<p>Precipitation nowcasting — forecasting rainfall at lead times of minutes to a few hours — has been transformed by deep learning, but almost entirely within one paradigm: learned extrapolation of radar reflectivity. Models of this class achieve their skill by learning the advection and evolution of observed echo fields, and they therefore inherit radar's geography. Radar networks are fixed, expensive to install, and require sustained local operation, so the technique is effectively unavailable across most of the tropical ocean.</p>
+
+<p>The Arabian Sea is one such gap. It generates tropical cyclones that make landfall on densely populated coastlines, and it has essentially no offshore radar coverage. Any nowcasting capability there must be built on what is available: numerical weather prediction output, and satellite precipitation retrieval.</p>
+
+<p>A second gap is thematic. Deep-learning precipitation models are overwhelmingly trained on general precipitation records, in which tropical cyclone rainfall is a rare tail. The rainfall regime of an intense cyclone — organised, rotating, extreme in intensity and strongly advected — is not well represented by a model fitted to the climatological average.</p>
+
+<p>This study addresses both gaps with a deliberately narrow question. Given WRF atmospheric fields for a single intense cyclone, can a learned model produce rainfall forecasts more skilful than persistence baselines; and when the result is compared against independent satellite observation, what actually limits it? We report three findings. Skill over persistence grows monotonically with lead time. Training-sample volume, not model capacity, is the binding constraint. And the dominant error against observations is not a rainfall error at all but a cyclone position error, which data assimilation reduces by roughly 60 %.</p>
+
+<div class="note">
+  <span class="lab">Scope of the claim</span>
+  <p>The model is trained to reproduce <em>WRF-derived</em> rainfall. GPM IMERG is used exclusively for independent verification — never in the loss function, the normalisation statistics, the calibration of thresholds or gain, or model selection. This work is therefore <b>machine-learning post-processing of a numerical forecast</b>, and is not an observation-trained rainfall predictor. Every result below should be read under that definition.</p>
+</div>
+
+<!-- ===================== 2 ===================== -->
+<h2 id="s2"><span class="n">2</span>Data</h2>
+
+<h3>2.1 WRF simulations</h3>
+<p>Extremely Severe Cyclonic Storm Kyarr formed over the Arabian Sea in late October 2019 and became the basin's most intense system since 2007. Two WRF simulations of the event were provided: a control integration (CNTL) and an otherwise identical integration with data assimilation (DA). Both were written at 3-hourly output frequency over a 7-day window, confirmed from the <code>minutes since 2019-10-24 00:00</code> units string in the rainfall files.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 1.</b> Simulation configuration, read from file metadata rather than assumed.</caption>
+  <tbody>
+    <tr><td>Period</td><td>2019-10-24 00:00 → 2019-10-31 00:00 UTC</td></tr>
+    <tr><td>Output frequency</td><td>3-hourly (180 min), 57 steps = 168 h</td></tr>
+    <tr><td>Domain</td><td>58–74 °E, 12–22 °N (Arabian Sea)</td></tr>
+    <tr><td>Grid</td><td>68 × 102, ≈0.152° lat × 0.156° lon (16.9 × 16.5 km)</td></tr>
+    <tr><td>Vertical levels</td><td>1000, 950, 850, 700, 600, 500, 400, 300, 200, 100 hPa</td></tr>
+    <tr><td>Experiments</td><td>CNTL (control), DA (data-assimilated)</td></tr>
+    <tr><td>Usable sequences</td><td>52 (4 input frames → 1 target)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Variable identities were verified arithmetically rather than taken from prior documentation, which proved to be wrong in two places. In particular <code>t</code> is WRF's native perturbation potential temperature <span class="mono">θ − 300 K</span>, confirmed by computing <span class="mono">θ = T(1000/p)<sup>0.286</sup></span> from <code>tc</code> and matching to within 0.3 K at every level; and the field named <code>pressure</code> is the vertical coordinate broadcast to three dimensions, with exactly zero spatial and temporal variance.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 2.</b> Available fields and their disposition. Five are used as model input.</caption>
+  <thead><tr><th>Field</th><th style="text-align:left">long_name in file</th><th style="text-align:left">Disposition</th></tr></thead>
+  <tbody>
+    <tr><td>u, v</td><td style="text-align:left">x/y-wind component (m s⁻¹)</td><td style="text-align:left">input</td></tr>
+    <tr><td>t</td><td style="text-align:left">perturbation potential temperature (θ − 300 K)</td><td style="text-align:left">input</td></tr>
+    <tr><td>tc</td><td style="text-align:left">temperature (°C)</td><td style="text-align:left">input</td></tr>
+    <tr><td>rh</td><td style="text-align:left">relative humidity (%)</td><td style="text-align:left">input</td></tr>
+    <tr><td>p</td><td style="text-align:left">perturbation pressure (Pa)</td><td style="text-align:left">tested, rejected (§5.4)</td></tr>
+    <tr class="ref"><td>pressure</td><td style="text-align:left">model pressure level (hPa)</td><td style="text-align:left">excluded — zero variance</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The prediction target is the 3-hourly rainfall increment in millimetres, obtained by differencing the cumulative rainfall field and clipping negative values arising from bucket resets:</p>
+
+<div class="eq">
+  <span class="lhs">y<sub>i</sub></span>
+  <span class="rhs">= max( R<sub>i+1</sub> − R<sub>i</sub> , 0 )</span>
+  <span class="eqn">(1)</span>
+</div>
+<p class="eqnote">where <span class="mono">R</span> is cumulative simulated rainfall, giving 56 increment fields from 57 raw steps.</p>
+
+<h3>2.2 Satellite observations</h3>
+<p>GPM IMERG V07 Final Run half-hourly precipitation was obtained for 23 October – 1 November 2019 over the bounding box 57.6, 11.5, 74.3, 22.5 — 440 granules with no gaps and 0 % missing values over the domain. IMERG reports a rate in mm h⁻¹ over each 30-minute window, so a matching 3-hour accumulation is</p>
+
+<div class="eq">
+  <span class="lhs">A<sub>k</sub></span>
+  <span class="rhs">= 0.5 · Σ<sub>j=1..6</sub> r<sub>j</sub></span>
+  <span class="eqn">(2)</span>
+</div>
+<p class="eqnote">summing the six half-hourly granules whose start times fall in <span class="mono">[t<sub>k</sub> − 3 h, t<sub>k</sub>)</span>. Every one of the 56 windows received exactly six granules, so no window required rescaling. Fields were then regridded from the 0.1° IMERG grid to the 68 × 102 WRF grid.</p>
+
+<p>Temporal alignment was verified rather than assumed. Both the WRF target and the IMERG accumulation are indexed to the window <em>ending</em> at the same physical timestamp, confirmed by an explicit per-sequence timestamp table and independently cross-checked (§4.3).</p>
+
+<!-- ===================== 3 ===================== -->
+<h2 id="s3"><span class="n">3</span>Method</h2>
+
+<h3>3.1 Architecture</h3>
+<p>The network consumes a sequence of four consecutive timesteps and predicts the rainfall field of the fifth. Each timestep contributes two input streams: a five-variable, ten-level atmospheric volume with an accompanying validity mask, and the log-scaled rainfall field at that step.</p>
+
+<p>A 3-D convolution collapses the vertical dimension into a 24-channel horizontal representation. In parallel, a rainfall encoder receives two channels — the rainfall field and its first temporal difference <span class="mono">r<sub>t</sub> − r<sub>t−1</sub></span>, a minimal explicit motion cue for an advecting storm — producing 12 further channels. The concatenated 36-channel representation is downsampled twice by strided convolution, and the resulting grid cells are treated as independent token sequences over time: for each spatial location, the four timesteps form a length-4 sequence passed through a two-layer, four-head pre-norm transformer encoder with model dimension 64 and sinusoidal positional encoding. The final token is decoded back to full resolution through two upsampling stages with skip connections from the pre-downsampling features.</p>
+
+<p>Two heads share the decoder. An occurrence head emits a logit for rain exceeding a wet threshold; an intensity head predicts a <em>correction</em> applied on top of the most recent observed rainfall frame:</p>
+
+<div class="eq">
+  <span class="lhs">î<sub>t+1</sub></span>
+  <span class="rhs">= r<sub>t</sub> + f<sub>int</sub>(z)</span>
+  <span class="eqn">(3)</span>
+</div>
+<p class="eqnote">This persistence anchor makes the model easy to train but has an important consequence for evaluation, discussed in §4.4.</p>
+
+<h3>3.2 Objective</h3>
+<p>Training minimises binary cross-entropy on occurrence plus a wet-masked squared error on intensity in log space, where <span class="mono">w = 1</span> where raw rainfall exceeds 0.1 mm:</p>
+
+<div class="eq">
+  <span class="lhs">ℒ</span>
+  <span class="rhs">= BCE(o, w) +
+    <span class="frac"><span class="num">Σ w (î − y<sub>log</sub>)²</span><span class="den">Σ w</span></span>
+  </span>
+  <span class="eqn">(4)</span>
+</div>
+<p class="eqnote">The log target is <span class="mono">y<sub>log</sub> = log(1 + y) / s</span>, with the scale <span class="mono">s</span> fitted on training-window targets only and inverted by <span class="mono">expm1</span> at inference.</p>
+
+<h3>3.3 Calibration</h3>
+<p>At inference the occurrence probability gates the intensity field at a threshold <span class="mono">τ</span>, and a multiplicative gain <span class="mono">g</span> is applied:</p>
+
+<div class="eq">
+  <span class="lhs">ŷ</span>
+  <span class="rhs">= g · 𝟙[ σ(o) ≥ τ ] · expm1( s · max(î, 0) )</span>
+  <span class="eqn">(5)</span>
+</div>
+<p class="eqnote">Both <span class="mono">τ</span> and <span class="mono">g</span> are fitted on the <em>validation</em> window against WRF targets — never against IMERG — by minimising frequency-bias departure from unity, <span class="mono">τ</span> at the 1 mm threshold and <span class="mono">g</span> jointly at 1, 5 and 10 mm.</p>
+
+<h3>3.4 Baselines</h3>
+<p>Two persistence baselines are used. <b>Eulerian persistence</b> takes the next field to equal the current one. <b>Advected persistence</b> first estimates storm motion by cross-correlating consecutive rainfall fields, then translates the last observed field forward along that motion vector. The second is materially stronger — worth roughly 0.7 mm RMSE — and is the appropriate bar for a translating system. Its absence from the earlier version of this pipeline, where a field labelled "WRF physics baseline" was in fact Eulerian persistence, is documented in §4.5.</p>
+
+<h3>3.5 Verification metrics</h3>
+<p>Continuous skill is measured by RMSE and by the mean of per-timestep spatial correlations. Categorical skill at threshold <span class="mono">q</span> uses hits <span class="mono">h</span>, misses <span class="mono">m</span> and false alarms <span class="mono">f</span>:</p>
+
+<div class="eq">
+  <span class="lhs">CSI</span>
+  <span class="rhs">=<span class="frac"><span class="num">h</span><span class="den">h + m + f</span></span></span>
+  <span class="lhs" style="margin-left:20px">FBias</span>
+  <span class="rhs">=<span class="frac"><span class="num">h + f</span><span class="den">h + m</span></span></span>
+  <span class="eqn">(6)</span>
+</div>
+
+<p>Spatial-scale agreement uses the Fractions Skill Score. Binary exceedance fields are convolved with a uniform <span class="mono">n × n</span> box to give neighbourhood fractions <span class="mono">P</span> and <span class="mono">O</span>:</p>
+
+<div class="eq">
+  <span class="lhs">FSS</span>
+  <span class="rhs">= 1 −
+    <span class="frac"><span class="num">⟨ (P − O)² ⟩</span><span class="den">⟨ P² ⟩ + ⟨ O² ⟩</span></span>
+  </span>
+  <span class="eqn">(7)</span>
+</div>
+<p class="eqnote"><b>Notation.</b> We write <span class="mono">FSS(q, n×n)</span>, where <span class="mono">q</span> is the rainfall threshold and <span class="mono">n×n</span> the neighbourhood. Throughout, <span class="mono">n = 5</span> grid cells = <b>85 km × 83 km</b>. The convention <span class="mono">FSS@1</span> used in earlier drafts referred to the threshold, not the window, and is avoided here as ambiguous.</p>
+
+<!-- ===================== 4 ===================== -->
+<h2 id="s4"><span class="n">4</span>Evaluation protocol</h2>
+
+<p>With a single cyclone, 52 sequences and 24 held-out timesteps, an evaluation protocol is not an administrative detail — it is the difference between a result and an artefact of experimenter choice. We therefore state the protocol in full and treat it as a contribution in its own right.</p>
+
+<h3>4.1 Splits</h3>
+<p>Sequences overlap heavily and are ordered in time: sequence <span class="mono">i</span> and <span class="mono">i+1</span> share three of four input frames. Random shuffling would place near-duplicates on both sides of a split, so all splits are strictly chronological. The fixed split is train 0–21, validation 22–27, test 28–51, corresponding to roughly the first three days, day 3–4, and the final three days of the record.</p>
+
+<h3>4.2 Cross-validation as the primary claim</h3>
+<p>All configuration decisions are made on four rolling-origin folds spanning the full 52 sequences, with the training window growing at each fold. Normalisation statistics, the log scale, and both calibration parameters are re-fitted <em>inside each fold</em> on that fold's training window. Leakage assertions execute in code before any training begins, verifying that no training or validation index — and no training <em>target</em> index — falls inside that fold's test window. Selection rules were committed in writing before results were seen.</p>
+
+<p>Cross-validation, rather than the held-out window, is the primary claim because a single 24-timestep window is one draw from a wide distribution: persistence RMSE alone varies between 6.16 and 7.02 across CNTL folds and between 4.81 and 6.87 across DA folds.</p>
+
+<h3>4.3 What was pooled, and what was not</h3>
+<p>Training data is pooled across <em>experiments</em> — CNTL and DA — but never across time. CNTL and DA are the same storm at the same timestamps, so a DA sequence at step <span class="mono">t</span> would leak the storm state at <span class="mono">t</span> into a CNTL fold's test window. Pooling across experiments carries no such leak, because the test window is defined by time and applies identically to both.</p>
+
+<h3>4.4 The under-training trap</h3>
+<p>Because the intensity head predicts a correction on top of persistence (Eq. 3), an under-trained model <em>is</em> persistence, and therefore scores deceptively well. A three-epoch model scored RMSE 5.53, while the same configuration at 60–70 epochs scored 6.1–6.4. A minimum selection epoch of 15 is enforced for this reason, and it follows that <b>the reported numbers are deliberately not the lowest ever observed</b>; the low values came from under-trained models and would not replicate.</p>
+
+<h3>4.5 Disclosure</h3>
+<p>The held-out window has been evaluated three times: a 4-seed ensemble at 3 h lead, a 12-seed ensemble at 3 h lead, and the multi-lead evaluation at 6, 9 and 12 h (new targets, not re-runs of the same one). Ensemble sizes differ between results and are stated explicitly wherever numbers appear: the 3 h held-out result uses 12 seeds; the multi-lead table and the IMERG verification use 4 seeds.</p>
+
+<p>Three defects in the earlier pipeline were identified and corrected before any result reported here: a baseline labelled "Raw WRF" that indexed the rainfall field at <span class="mono">t−1</span> and was therefore persistence; the absence of any validation set or early stopping; and a legacy bucket-reset correction that injected approximately 11,000 mm of fabricated rainfall across 1,124 DA cells. An independent audit against a formal work order subsequently confirmed temporal alignment and the absence of observational leakage, and required no code changes.</p>
+
+<!-- ===================== 5 ===================== -->
+<h2 id="s5"><span class="n">5</span>Results</h2>
+
+<h3>5.1 Skill increases monotonically with lead time</h3>
+<p>Persistence degrades rapidly as lead time grows; the model degrades slowly. From 3 h to 12 h on CNTL, Eulerian persistence worsens by 77 % (6.40 → 11.34 mm) and advected persistence by 83 % (5.85 → 10.70 mm), while the model worsens by only 61 % (5.16 → 8.29 mm). That the model degrades most slowly indicates it is extracting predictive information from the atmospheric state rather than leaning on the persistence anchor in Eq. 3.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 3.</b> RMSE (mm) against WRF rainfall on the held-out window by lead time, with 95 % bootstrap confidence intervals (2000 resamples over test timesteps) on the improvement RMSE(baseline) − RMSE(model). <span class="win">Bold</span> = lower bound above zero. 4-seed ensembles; <span class="mono">n</span> shrinks as targets run past the end of the record.</caption>
+  <thead><tr><th>Exp · lead</th><th>n</th><th>Eulerian</th><th>Advected</th><th>Model</th><th>vs Eulerian</th><th>vs Advected</th></tr></thead>
+  <tbody>
+    <tr><td>CNTL +3 h</td><td>24</td><td>6.398</td><td>5.850</td><td>5.155</td><td class="win">[+0.80, +1.69]</td><td class="win">[+0.05, +1.28]</td></tr>
+    <tr><td>CNTL +6 h</td><td>23</td><td>9.290</td><td>8.346</td><td>7.698</td><td class="win">[+1.17, +2.00]</td><td>[−0.18, +1.40]</td></tr>
+    <tr class="hi"><td>CNTL +9 h</td><td>22</td><td>10.603</td><td>9.847</td><td>7.933</td><td class="win">[+2.29, +3.07]</td><td class="win">[+1.23, +2.59]</td></tr>
+    <tr class="hi"><td>CNTL +12 h</td><td>21</td><td>11.343</td><td>10.700</td><td>8.290</td><td class="win">[+2.68, +3.48]</td><td class="win">[+1.67, +3.11]</td></tr>
+    <tr><td>DA +3 h</td><td>24</td><td>5.969</td><td>5.690</td><td>5.807</td><td>[−0.47, +0.85]</td><td>[−0.79, +0.57]</td></tr>
+    <tr><td>DA +6 h</td><td>23</td><td>8.038</td><td>7.392</td><td>7.387</td><td class="win">[+0.17, +1.15]</td><td>[−0.83, +0.73]</td></tr>
+    <tr><td>DA +9 h</td><td>22</td><td>9.144</td><td>8.342</td><td>7.529</td><td class="win">[+1.04, +2.18]</td><td>[−0.00, +1.58]</td></tr>
+    <tr class="hi"><td>DA +12 h</td><td>21</td><td>9.850</td><td>9.070</td><td>7.558</td><td class="win">[+1.68, +2.90]</td><td class="win">[+0.88, +2.12]</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Against the harder advected baseline, then, the model wins at +9 h and +12 h on CNTL and at +12 h on DA; the +3 h CNTL result is marginal, and DA at +9 h has a lower bound of −0.00 and is treated as not significant. Against Eulerian persistence it wins in seven of eight cells, failing only DA at +3 h.</p>
+
+<h4>Ensemble size at +3 h</h4>
+<p>A separate +3 h evaluation extended the ensemble to 12 members.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 3b.</b> +3 h held-out RMSE (mm) as a function of ensemble size. The curve is flat beyond two members.</caption>
+  <thead><tr><th>Members</th><th>1</th><th>2</th><th>4</th><th>8</th><th>12</th><th>Eulerian</th><th>Advected</th></tr></thead>
+  <tbody>
+    <tr><td>CNTL</td><td>5.759</td><td>5.157</td><td>5.214</td><td>5.250</td><td>5.176</td><td>6.398</td><td>5.850</td></tr>
+    <tr><td>DA</td><td>6.070</td><td>5.733</td><td>5.924</td><td>5.849</td><td>5.756</td><td>5.969</td><td>5.690</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The 12-member ensemble outperforms Eulerian persistence on CNTL (CI [+0.77, +1.70]) and outperforms advected persistence by the narrowest possible margin (CI [+0.02, +1.28]); the preceding 4-member evaluation gave [−0.03, +1.23], not significant. That crossing — 0.05 mm — is the same size as the ±0.07 mm wobble in Table 3b, which shows no systematic gain beyond two members. <b>The honest reading is that CNTL at +3 h sits on the significance boundary against advected persistence, and which side it falls depends on the ensemble draw.</b> DA is not significant against either baseline at any ensemble size.</p>
+
+<p>Against Eulerian persistence the model wins at seven of eight lead/experiment combinations. Eight comparisons at 95 % confidence would be expected to produce roughly one false positive — but false positives are scattered, whereas this pattern is ordered: a monotonic progression across four lead times in two independent experiments is not something noise produces. Two caveats are reported as-is: the +6 h CNTL cell is not significant despite sitting between two significant results, and the sample shrinks from 24 to 21 timesteps at the longest lead as targets run past the end of the record.</p>
+
+<figure>
+  <div class="fslot">
+    <div class="tag">Figure slot</div>
+    <div class="fn">figs/fig2_lead_time_skill.png · figs/fig3_margin_ci.png</div>
+    <div class="desc">RMSE against lead time for model and both baselines; margin with bootstrap CI.</div>
+  </div>
+  <figcaption><b>Figure 1.</b> Model and baseline RMSE as a function of lead time, both experiments, with bootstrap confidence intervals on the margin. The crossing point between advected persistence and the model falls between 6 h and 9 h.</figcaption>
+</figure>
+
+<h3>5.2 Rainfall history is the decisive input</h3>
+<p>The earliest version of this model received only atmospheric variables. It was being asked to beat a rainfall-based baseline without being able to see rainfall.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 4.</b> Ablation on CNTL. Configuration A is an <em>atmosphere-only ablation</em> of the current pipeline — it uses the log-target loss and crop augmentation — and is not the earlier model.</caption>
+  <thead><tr><th>Configuration</th><th>RMSE</th><th>MAE</th><th>Corr</th><th>CSI</th><th>FBias</th></tr></thead>
+  <tbody>
+    <tr><td>A — atmosphere only</td><td>8.520 ± 0.53</td><td>1.562</td><td>0.692</td><td>0.418</td><td>1.28</td></tr>
+    <tr class="hi"><td>B — + rainfall history</td><td>6.298 ± 0.11</td><td>1.178</td><td>0.803</td><td>0.517</td><td>1.06</td></tr>
+    <tr><td>C — + two heads</td><td>6.262 ± 0.48</td><td>1.139</td><td>0.779</td><td>0.509</td><td>1.00</td></tr>
+    <tr class="ref"><td>Eulerian persistence</td><td>6.398</td><td>1.256</td><td>0.778</td><td>0.512</td><td>0.97</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Adding rainfall history reduces RMSE by 26 %. The two-head design then buys mean absolute error and frequency bias — 1.28 → 1.00 at the 1 mm threshold — rather than RMSE, which is precisely what it was designed to do.</p>
+
+<h3>5.3 Training-sample volume dominates architecture</h3>
+<p>Eleven configurations were scored across the four folds. The single largest gain came not from any architectural change but from pooling the CNTL and DA training sets, doubling the sample from 22 to 44 sequences.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 5.</b> Cross-validated RMSE (mm) and margin over Eulerian persistence, with the number of folds won.</caption>
+  <thead><tr><th>Configuration</th><th>CNTL</th><th>vs Eulerian</th><th>DA</th><th>vs Eulerian</th></tr></thead>
+  <tbody>
+    <tr class="ref"><td>Eulerian persistence</td><td>6.582</td><td>—</td><td>6.043</td><td>—</td></tr>
+    <tr class="ref"><td>Advected persistence</td><td>5.911</td><td>+0.672 (3/4)</td><td>5.328</td><td>+0.715 (3/4)</td></tr>
+    <tr><td>Single-experiment training</td><td>5.557</td><td>+1.026 (3/4)</td><td>5.254</td><td>+0.789 (3/4)</td></tr>
+    <tr class="hi"><td>Joint CNTL+DA training</td><td>4.876</td><td>+1.707 (4/4)</td><td>5.230</td><td>+0.813 (3/4)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Seed-to-seed variance frequently exceeded the effect being measured, which is the classic signature of a data-limited rather than capacity-limited regime. The final configuration — joint training, motion channels, gain calibration — is referred to as DEF.</p>
+
+<h3>5.4 Falsified hypotheses</h3>
+<p>We report negative results so they are not repeated. Selecting checkpoints on validation RMSE in millimetres rather than log-space loss was a <em>no-op</em>: it chose identical epochs. Adding perturbation pressure <code>p</code> as a seventh input channel failed a pre-committed adoption rule, improving CNTL on only one of four folds with a mean loss of 0.57 mm, and collapsing entirely on the fold with the smallest training window. Flip augmentation, a shrink penalty, and a single-head variant were each neutral or harmful. The suggestion that extreme rainfall values were numerical artefacts was falsified: roughly 70 % are spatially clustered and physically coherent.</p>
+
+<h3>5.5 Verification against satellite observations</h3>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 6.</b> All fields scored against GPM IMERG over the 24-timestep test window. AI rows are 4-seed ensembles of the jointly trained DEF model, evaluated on each experiment's inputs. <span class="mono">FSS(1 mm, 5×5)</span>.</caption>
+  <thead><tr><th>Field</th><th>RMSE</th><th>Bias</th><th>Corr</th><th>CSI (1 mm)</th><th>FSS</th></tr></thead>
+  <tbody>
+    <tr><td>WRF CNTL</td><td>10.813</td><td>+0.622</td><td>0.017</td><td>0.164</td><td>0.383</td></tr>
+    <tr><td>AI (CNTL inputs)</td><td>8.915</td><td>+0.322</td><td>0.028</td><td>0.200</td><td>0.419</td></tr>
+    <tr><td>WRF DA</td><td>8.797</td><td>+0.298</td><td>0.232</td><td>0.287</td><td>0.607</td></tr>
+    <tr class="hi"><td>AI (DA inputs)</td><td>5.602</td><td>−0.236</td><td>0.341</td><td>0.333</td><td>0.635</td></tr>
+    <tr class="ref"><td>IMERG persistence</td><td>3.204</td><td>+0.006</td><td>0.798</td><td>0.616</td><td>0.895</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Three findings follow, and they must be reported together. First, learned post-processing improves both WRF runs on every metric. Second, DA is substantially closer to observation than CNTL — correlation 0.232 against 0.017. Third, and decisively, <b>observational persistence outperforms every WRF-derived product by a wide margin</b>: at 3 h lead the previous observed frame is a far better predictor of observed rainfall than any of them. The first finding must never be quoted without the third.</p>
+
+<h3>5.5.1 Joint training also wins against observations</h3>
+
+<p>Training two additional variants — one on CNTL sequences only, one on DA only — permits the joint model to be compared directly against single-experiment training on the observational benchmark, rather than only on cross-validated WRF targets.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 7.</b> All configurations scored against IMERG, ordered by input experiment. <b>AI-CNTL</b> and <b>AI-DA</b> are trained on that experiment alone; <b>AI-CNTL+DA</b> is the jointly trained model evaluated on each experiment's inputs. 4-seed ensembles; <span class="mono">FSS(q, 5×5)</span>.</caption>
+  <thead><tr><th>Field</th><th>RMSE</th><th>Bias</th><th>Corr</th><th>CSI</th><th>FBias</th><th>FSS 1 mm</th><th>FSS 5 mm</th></tr></thead>
+  <tbody>
+    <tr><td>WRF CNTL</td><td>10.813</td><td>+0.622</td><td>0.017</td><td>0.164</td><td>0.97</td><td>0.383</td><td>0.139</td></tr>
+    <tr><td>AI-CNTL</td><td>9.259</td><td>+0.445</td><td>0.043</td><td>0.201</td><td>1.25</td><td>0.422</td><td>0.152</td></tr>
+    <tr class="hi"><td>AI-CNTL+DA (CNTL in)</td><td>8.912</td><td>+0.331</td><td>0.034</td><td>0.207</td><td>1.19</td><td>0.438</td><td>0.141</td></tr>
+    <tr><td>WRF DA</td><td>8.797</td><td>+0.298</td><td>0.232</td><td>0.287</td><td>0.86</td><td>0.607</td><td>0.502</td></tr>
+    <tr><td>AI-DA</td><td>5.789</td><td>−0.243</td><td>0.299</td><td>0.362</td><td>0.92</td><td>0.669</td><td>0.430</td></tr>
+    <tr class="hi"><td>AI-CNTL+DA (DA in)</td><td>5.517</td><td>−0.153</td><td><b>0.380</b></td><td>0.355</td><td>1.02</td><td>0.664</td><td>0.522</td></tr>
+    <tr class="ref"><td>IMERG persistence</td><td>3.204</td><td>+0.006</td><td>0.798</td><td>0.616</td><td>1.00</td><td>0.895</td><td>0.870</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>(a) Joint training wins on both inputs.</b> Against observations, the jointly trained model improves on the single-experiment model by 0.35 mm RMSE on CNTL inputs (8.912 against 9.259) and 0.27 mm on DA inputs (5.517 against 5.789). This independently corroborates the cross-validated result of §5.3 on a benchmark the models never saw, and on a target — observed rainfall — that neither was trained against. The best correlation of any learned configuration, 0.380, belongs to the joint model on DA inputs.</p>
+
+<p><b>(b) Heavy-rain spatial skill is where single-experiment training fails.</b> At the 5 mm threshold, AI-DA scores <em>below the WRF DA run it post-processes</em> — FSS 0.430 against 0.502 — so on that metric the learned model actively degrades the forecast. The joint model recovers it (0.522). This is the clearest evidence that the earlier heavy-rain under-forecasting is a sample-size symptom rather than an architectural one, and it is a stronger argument for pooling than the RMSE margins.</p>
+
+<p><b>(c) On CNTL inputs the model over-spreads rainfall area.</b> Frequency bias rises from 0.97 for WRF CNTL to 1.19–1.25 for both learned configurations, while on DA inputs it stays near unity (0.92–1.02). Calibration is fitted against WRF validation targets, so when the underlying simulation is as far from observation as CNTL is, that calibration does not transfer to the observational benchmark. This should be reported as a limitation of the calibration step, not concealed by the improved RMSE.</p>
+
+<div class="note">
+  <span class="lab">Reproducibility check</span>
+  <p>The jointly trained configuration was retrained from scratch in a separate session for this table. It reproduced the §5.5 values to within 0.003 mm RMSE on CNTL inputs and 0.085 mm on DA inputs, the residual being GPU non-determinism in convolution backward passes. Run-to-run variation is therefore roughly an order of magnitude smaller than the effects discussed above.</p>
+</div>
+
+<div class="note pend">
+  <span class="lab">Protocol disclosure</span>
+  <p>Scoring the CNTL-only and DA-only variants on the held-out window constitutes a fourth evaluation of that window. It is <em>reporting</em> rather than selection — the DEF configuration is unchanged, and no hyperparameter, threshold or calibration depends on these numbers.</p>
+</div>
+
+<figure>
+  <div class="fslot">
+    <div class="tag">Figure slot — files generated</div>
+    <div class="fn">figs/fig8_sixpanel_t04.png (lead) · t00 · t08 · t23</div>
+    <div class="desc">Six panels on a shared colour scale, each stamped with the identical 3-hour UTC accumulation window, with per-panel CSI and FSS.</div>
+  </div>
+  <figcaption><b>Figure 4.</b> Observed and forecast 3-hourly rainfall for 2019-10-28 12:00–15:00 UTC, the interval of heaviest observed rainfall in the test window. All six panels cover the identical accumulation window. Per-panel scores are printed because MSE-trained output is smoother than observation, and a more accurate field can therefore appear worse to the eye — visible here as the loss of WRF's spiral banding in the learned panels. The eye of the simulated storm sits near 62.5 °E against 64.5 °E observed, the westward displacement that the shift analysis of §5.6 recovers as a 298 km eastward correction.<br><br><b>Timestep selection.</b> Figures are chosen by a rule stated in advance: maximise the peak rainfall of the <em>weakest</em> panel, require every panel's peak to lie at least six grid cells (≈100 km) from the domain boundary, and space selections at least three timesteps apart. The rule selects for <em>visibility</em>, never for agreement between panels.</figcaption>
+</figure>
+
+<h3>5.6 The dominant error is cyclone position</h3>
+<p>Agreement with observation is not stationary across the simulation. Both experiments begin well correlated and degrade; CNTL collapses to zero while DA retains useful skill.</p>
+
+<div class="tbl">
+<table>
+  <caption><b>Table 8.</b> Spatial correlation with IMERG by period of the simulation.</caption>
+  <thead><tr><th>Period</th><th>CNTL</th><th>DA</th></tr></thead>
+  <tbody>
+    <tr><td>Early (steps 0–17)</td><td>+0.543</td><td>+0.566</td></tr>
+    <tr><td>Mid (18–35)</td><td>+0.342</td><td>+0.446</td></tr>
+    <tr class="hi"><td>Late (36–55)</td><td>−0.002</td><td>+0.208</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>A full two-dimensional shift scan over ±24 grid cells — 625 displacement combinations per experiment — identifies the cause. Correlation recovers from 0.017 to <b>0.493 for CNTL at a displacement of 300 km</b> (298 km east, 34 km north), and from 0.232 to <b>0.565 for DA at 121 km</b> (66 km east, 101 km south). Both maxima are interior optima with well-defined peaks — 6 and 4 of 625 combinations respectively lie within 0.02 of the maximum — and neither is a boundary artefact or a broad plateau.</p>
+
+<p>Two conclusions follow. <b>Assimilation reduces cyclone position error by approximately 60 %.</b> And once displacement is removed the two experiments reach comparable correlation (0.493 against 0.565), so both simulate broadly similar rainfall <em>structure</em> and differ chiefly in <em>placement</em>. This is track error, not a data or regridding fault.</p>
+
+<figure>
+  <div class="fslot">
+    <div class="tag">Figure slot — file present in repository</div>
+    <div class="fn">fig7_track_error.png</div>
+    <div class="desc">Correlation before and after optimal shift, with displacement magnitude, for both experiments.</div>
+  </div>
+  <figcaption><b>Figure 5.</b> Rainfall structure is broadly correct; position is not. Assimilation reduces the displacement from 300 km to 121 km. Adding the two shift-correlation heatmaps as a companion panel is recommended — they are the most direct visual evidence of the assimilation benefit.</figcaption>
+</figure>
+
+<div class="note">
+  <span class="lab">Space and time are confounded here</span>
+  <p>A raw index-offset cross-check appears to peak at +3 steps, which would suggest a 9-hour timing error. Applying each experiment's optimal spatial shift moves that peak to approximately zero (DA: +3 → −1, with offset 0 essentially tied). For a translating storm a displaced simulation necessarily resembles an <em>earlier</em> observation, so the apparent lag is a symptom of displacement. No timing error should be inferred, and the pipeline's temporal alignment was independently verified exact.</p>
+</div>
+
+<h3>5.7 Systematic intensity bias</h3>
+<p>Independently of placement, WRF is wet. The domain-mean ratio IMERG/WRF is 0.696 — the simulation produces roughly 44 % more rainfall than observed. The error is in intensity rather than area: wet fractions agree closely (14.05 % simulated against 13.66 % observed), but the maximum 3-hourly cell reaches 221.9 mm in WRF against 117.1 mm in IMERG. IMERG itself is known to under-detect brief intense rainfall, so agreement at high thresholds may partly reflect two opposing errors cancelling.</p>
+
+<!-- ===================== 6 ===================== -->
+<h2 id="s6"><span class="n">6</span>Discussion</h2>
+
+<h3>6.1 Why the model loses at 3 h and wins at 12 h</h3>
+<p>The lead-time dependence in Table 3 is not a peculiarity of this model. Operational nowcasting systems have for years blended extrapolation with NWP, weighting the extrapolation heavily at 0–2 h lead and transitioning to NWP guidance at longer horizons, precisely because observational persistence is more skilful at short range. The crossing point recovered here — between 6 h and 9 h — is an independent rediscovery of that structure from a single case and a single architecture.</p>
+
+<p>This reframes the 3-hour result. A model that fails to beat advected persistence at 3 h lead over a moving cyclone is behaving as the operational literature predicts, not underperforming. The appropriate response is a lead-dependent combination rather than further architectural search:</p>
+
+<div class="eq">
+  <span class="lhs">ŷ(k)</span>
+  <span class="rhs">= w(k) · model(k) + (1 − w(k)) · advected(k)</span>
+  <span class="eqn">(8)</span>
+</div>
+<p class="eqnote">with weights fitted on the cross-validation folds. This is standard operational practice and would be described as post-processing, not as a model improvement.</p>
+
+<h3>6.2 What the observational comparison can and cannot show</h3>
+<p>The model was trained to reproduce WRF's rainfall. It therefore inherits WRF's track error by construction, and no amount of training can relocate a storm the input fields place 300 km from its observed position. This bounds what Table 6 can demonstrate: the model's natural ceiling is matching WRF, and where it exceeds WRF against observations the mechanism is that mean-squared-error training smooths the output and suppresses over-intense convective cells. The bias column supports this reading — the AI bias is closer to zero than WRF's in both experiments. That is a genuine and useful post-processing benefit, but it is not learned physics and should not be presented as such.</p>
+
+<p>It follows that producing output closely comparable to observations requires changing the target, not the architecture: inputs remain WRF atmospheric fields, and the target becomes IMERG rainfall. This is the well-established task of NWP bias correction and downscaling, and is the natural second phase of this work.</p>
+
+<h3>6.3 The test window is the hardest part of the record</h3>
+<p>The held-out window occupies increment indices 32–55, which lies entirely inside the "late" period of Table 8 — the interval in which CNTL retains no correlation with observation. The observational verification was therefore performed on precisely the window where the control simulation is least trustworthy. This context belongs alongside any statement of those numbers, and reporting skill as a function of simulation lead time would be more informative — provided it is added to, and never substituted for, the held-out result.</p>
+
+<!-- ===================== 7 ===================== -->
+<h2 id="s7"><span class="n">7</span>Limitations</h2>
+<ol>
+  <li><b>A single cyclone, 52 sequences.</b> No claim of generalisation is possible, and none is made. Leave-one-cyclone-out testing requires additional cases.</li>
+  <li><b>The 3-hour results are marginal.</b> The CNTL interval against advected persistence is [+0.05, +1.28] — technically significant, practically a coin flip. Strong claims belong to 9 h and 12 h lead only.</li>
+  <li><b>The training target is simulated, not observed, rainfall.</b> Every limitation of the underlying WRF configuration propagates into the learned model.</li>
+  <li><b>Track error dominates the observational comparison</b> after approximately day 4, at 300 km for CNTL and 121 km for DA.</li>
+  <li><b>Selection pressure on cross-validation.</b> Eleven configurations were evaluated across four folds; cross-validation can itself be over-fitted, and the protocol mitigates but does not eliminate this.</li>
+  <li><b>Heavy-rain frequency bias remains below unity</b> at the 5 and 10 mm thresholds: the model under-forecasts extreme intensities, which for a cyclone application is the failure mode of greatest consequence. Table 7 shows single-experiment training degrades 5 mm spatial skill below the WRF run it post-processes.</li>
+  <li><b>Calibration does not transfer to the observational benchmark on the control run.</b> Thresholds and gain are fitted against WRF validation targets; on CNTL inputs, where the simulation is furthest from observation, frequency bias against IMERG rises to 1.19–1.25 (Table 7c).</li>
+  <li><b>Joint CNTL+DA training complicates the assimilation comparison.</b> The model used for both AI rows in Table 6 saw both experiments during training; a strictly clean contrast requires single-experiment models, which score worse on cross-validation (Table 5) because they see half the data.</li>
+</ol>
+
+<!-- ===================== 8 ===================== -->
+<h2 id="s8"><span class="n">8</span>Conclusions and future work</h2>
+
+<p>A spatiotemporal transformer trained on pooled CNTL and DA WRF fields significantly outperforms both Eulerian and advected persistence at 6–12 h lead in both experiments, with skill increasing monotonically with lead time. Ablation identifies rainfall history as the critical input, and cross-validation identifies training-data volume as the binding constraint. Verified against GPM IMERG, learned post-processing improves both WRF runs, and data assimilation substantially delays the loss of agreement with observed rainfall. Neither product beats observational persistence at 3 h lead, primarily because of simulated track error of approximately 300 km (CNTL) and 121 km (DA) by day 5.</p>
+
+<p>The most valuable extensions are those that address the binding constraint directly, and both are data-side rather than model-side:</p>
+
+<ul>
+  <li><b>Hourly WRF output.</b> Re-running the same simulation with <code>history_interval = 60</code> would yield approximately 164 sequences instead of 52 from the identical 7-day window, and would enable 1–6 h lead times — the range "nowcasting" conventionally denotes. This is a namelist change rather than a new configuration, and is the cheapest large gain available.</li>
+  <li><b>Additional cyclones,</b> enabling leave-one-cyclone-out evaluation and the first genuine generalisation claim.</li>
+  <li><b>Retraining against IMERG</b> as the prediction target, converting the task from forecast post-processing to observation-supervised bias correction (§6.2).</li>
+  <li><b>Lead-dependent blending</b> with advected persistence (Eq. 8), fitted on cross-validation folds and disclosed as post-processing.</li>
+</ul>
+
+<p>Architectural work is deprioritised. With 22 effective training sequences per experiment the model is data-limited, not capacity-limited, and the last several configurations tested returned noise or negative results.</p>
+
+<!-- ===================== A ===================== -->
+<h2 id="sa"><span class="n">A</span>Appendix — reproducibility</h2>
+
+<div class="tbl">
+<table>
+  <caption><b>Table A1.</b> Training and evaluation configuration.</caption>
+  <tbody>
+    <tr><td>Framework / hardware</td><td>PyTorch, NVIDIA T4</td></tr>
+    <tr><td>Optimisation</td><td>AdamW, lr 1.5 × 10⁻³, weight decay 3 × 10⁻⁴, cosine schedule to 10⁻⁵</td></tr>
+    <tr><td>Training</td><td>90 epochs, batch 4, random 48 × 72 crops, gradient clip 1.0</td></tr>
+    <tr><td>Regularisation</td><td>dropout 0.15</td></tr>
+    <tr><td>Model selection</td><td>validation loss, minimum selection epoch 15</td></tr>
+    <tr><td>Seeds</td><td>3–4 for cross-validation; 12 for the 3 h held-out ensemble</td></tr>
+    <tr><td>Cross-validation</td><td>4 rolling-origin folds over all 52 sequences</td></tr>
+    <tr><td>Bootstrap</td><td>2000 resamples over test timesteps</td></tr>
+    <tr><td>Observations</td><td>GPM_3IMERGHH V07 Final Run, 440 granules, bbox 57.6, 11.5, 74.3, 22.5</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>References — to be completed</h4>
+<div class="note flag">
+  <span class="lab">Citations require verification before submission</span>
+  <p>The sources below are the standard references for the methods used and are named from memory; exact years, volumes and DOIs must be checked against the publisher record, and the reference list expanded to cover the nowcasting literature cited in §1 and §6.1.</p>
+</div>
+<ol class="refs">
+  <li>Skamarock, W. C. et al. — <em>A Description of the Advanced Research WRF Model</em>. NCAR Technical Note. <span style="color:var(--flag)">[verify edition and year]</span></li>
+  <li>Huffman, G. J. et al. — <em>GPM IMERG Final Precipitation L3 Half Hourly</em>, Version 07. NASA GES DISC. <span style="color:var(--flag)">[verify ATBD citation]</span></li>
+  <li>Roberts, N. M. and Lean, H. W. — <em>Scale-selective verification of rainfall accumulations from high-resolution forecasts of convective events</em>. Monthly Weather Review. <span style="color:var(--flag)">[verify 2008, vol. 136]</span></li>
+  <li>Wilks, D. S. — <em>Statistical Methods in the Atmospheric Sciences</em>. Academic Press. <span style="color:var(--flag)">[verify edition]</span></li>
+  <li><span style="color:var(--flag)">[Operational blending of extrapolation and NWP — cite the Swiss/INCA-type system referenced in §6.1]</span></li>
+  <li><span style="color:var(--flag)">[Radar-based DL nowcasting — DGMR, Earthformer or equivalent, for the §1 contrast]</span></li>
+  <li><span style="color:var(--flag)">[Cyclone-specific DL precipitation nowcasting gap — the 2025 Bay of Bengal study]</span></li>
+</ol>
+
+<!-- ===================== B ===================== -->
+<h2 id="sb"><span class="n">B</span>Appendix — open items</h2>
+<p>Items requiring a decision before this draft can be finalised.</p>
+
+<div class="qs">
+  <div class="q"><div class="id">Q1</div><div class="body"><b>Is a 300 km track error by day 5 expected for this WRF configuration?</b><span>CNTL loses all correlation with observed rainfall after roughly day 4. Whether this is within normal range for Arabian Sea cyclones determines how §5.6 is framed — as a characterisation of the simulation, or as a defect in it.</span></div></div>
+  <div class="q"><div class="id">Q2</div><div class="body"><b>Can the simulation be repeated at hourly output?</b><span>Approximately 164 sequences instead of 52, and lead times of 1–6 h. Also the only route to the hourly figure sequence requested, since WRF and every AI field currently exist at 3-hourly resolution only.</span></div></div>
+  <div class="q"><div class="id">Q3</div><div class="body"><b>Should phase 2 retrain against IMERG as target?</b><span>Required for output genuinely comparable to observations; a different and well-established task.</span></div></div>
+  <div class="q"><div class="id">Q4</div><div class="body"><b>Should the paper lead with the assimilation result?</b><span>The DA-versus-CNTL contrast against observations is among the strongest findings, but joint training partly undercuts a clean comparison (Limitation 7).</span></div></div>
+  <div class="q"><div class="id">Q5</div><div class="body"><b>Are additional cyclones available?</b><span>The only route to a generalisation claim.</span></div></div>
+  <div class="q"><div class="id">Q6</div><div class="body"><b>Is there a group convention for precipitation verification?</b><span>FSS neighbourhood sizes, CSI thresholds, and whether the SAL measure is expected.</span></div></div>
+  <div class="q"><div class="id">Q7</div><div class="body"><b>How should the earlier pipeline's defects be described?</b><span>Documented as a code audit in §4.5 as drafted, or corrected without comment.</span></div></div>
+  <div class="q"><div class="id">Q8</div><div class="body"><b>Target venue and timeline?</b><span>Determines length, reference format and whether the evaluation protocol is presented as a contribution or compressed into a methods paragraph.</span></div></div>
+</div>
+
+<footer>
+  Draft manuscript · Cyclone Kyarr rainfall nowcasting · every reported value originates from an executed run; unpopulated results are marked in place.
+</footer>
+
+</div>

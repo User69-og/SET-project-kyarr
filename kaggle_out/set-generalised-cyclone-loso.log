@@ -1,0 +1,176 @@
+[{"stream_name":"stderr","time":7.313025918,"data":"/usr/local/lib/python3.13/dist-packages/nbformat/validator.py:434: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.\n"}
+,{"stream_name":"stderr","time":7.313094068,"data":"  _validate(nbdict, ref, version, version_minor, relax_add_props)\n"}
+,{"stream_name":"stderr","time":8.262028381,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.262114222,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.262124503999999,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.262129121,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":8.85449842,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.854542911,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.854562279,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.854567387,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":18.81862,"data":"code : /kaggle/input/datasets/nirmitpujara/era5-cyclone-code\n"}
+,{"stream_name":"stdout","time":18.818678092,"data":"cache: /kaggle/input/datasets/nirmitpujara/era5-four-cyclones\n"}
+,{"stream_name":"stdout","time":19.344065902,"data":"device: cuda | cache: /kaggle/input/datasets/nirmitpujara/era5-four-cyclones | checkpoints: /kaggle/working/ckpt\n"}
+,{"stream_name":"stdout","time":19.545177732,"data":"76 channels, N_LEV=1 (ERA5 predictors are flat, so the architectures are unchanged)\n"}
+,{"stream_name":"stdout","time":19.545209645,"data":"causality assertions pass for leads [1, 2]\n"}
+,{"stream_name":"stdout","time":158.390350762,"data":"lead 3 h | hold out Gonu-2007    train  1288 patches  val  44  test  59  rain scale 0.512\n"}
+,{"stream_name":"stdout","time":158.390414859,"data":"lead 3 h | hold out Mekunu-2018  train  1288 patches  val  44  test  59  rain scale 0.489\n"}
+,{"stream_name":"stdout","time":158.390422447,"data":"lead 3 h | hold out Luban-2018   train  1136 patches  val  39  test  83  rain scale 0.513\n"}
+,{"stream_name":"stdout","time":158.390427402,"data":"lead 3 h | hold out Kyarr-2019   train  1184 patches  val  41  test  75  rain scale 0.492\n"}
+,{"stream_name":"stdout","time":163.094068062,"data":"lead 6 h | hold out Gonu-2007    train  1248 patches  val  43  test  58  rain scale 0.512\n"}
+,{"stream_name":"stdout","time":163.094111916,"data":"lead 6 h | hold out Mekunu-2018  train  1248 patches  val  43  test  58  rain scale 0.488\n"}
+,{"stream_name":"stdout","time":163.094117729,"data":"lead 6 h | hold out Luban-2018   train  1088 patches  val  39  test  82  rain scale 0.513\n"}
+,{"stream_name":"stdout","time":163.094122312,"data":"lead 6 h | hold out Kyarr-2019   train  1144 patches  val  40  test  74  rain scale 0.492\n"}
+,{"stream_name":"stderr","time":163.452927281,"data":"/tmp/ipykernel_23/2568535065.py:24: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True\n"}
+,{"stream_name":"stderr","time":163.452973226,"data":"  s.tr = nn.TransformerEncoder(\n"}
+,{"stream_name":"stderr","time":163.452983851,"data":"\n"}
+,{"stream_name":"stderr","time":163.453001395,"data":"/tmp/ipykernel_23/2568535065.py:24: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True\n"}
+,{"stream_name":"stderr","time":163.45300588,"data":"  s.tr = nn.TransformerEncoder(\n"}
+,{"stream_name":"stdout","time":163.520532447,"data":"  transformer   160,262 parameters\n"}
+,{"stream_name":"stdout","time":163.520561521,"data":"  unet          218,482 parameters\n"}
+,{"stream_name":"stdout","time":163.713645644,"data":"lead 3 h | hold out Gonu-2007\n"}
+,{"stream_name":"stderr","time":180.917605505,"data":"/tmp/ipykernel_23/2568535065.py:24: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True\n"}
+,{"stream_name":"stderr","time":180.917638869,"data":"  s.tr = nn.TransformerEncoder(\n"}
+,{"stream_name":"stderr","time":180.917644312,"data":"\n"}
+,{"stream_name":"stderr","time":180.917647929,"data":"/tmp/ipykernel_23/2568535065.py:24: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True\n"}
+,{"stream_name":"stderr","time":180.917652773,"data":"  s.tr = nn.TransformerEncoder(\n"}
+,{"stream_name":"stdout","time":1522.349162737,"data":"    transformer seed 0  tau 0.35  gain 1.30  val 0.6867  1342s\n"}
+,{"stream_name":"stderr","time":1522.350257826,"data":"/tmp/ipykernel_23/2568535065.py:24: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True\n"}
+,{"stream_name":"stderr","time":1522.350288901,"data":"  s.tr = nn.TransformerEncoder(\n"}
+,{"stream_name":"stderr","time":1522.350295057,"data":"\n"}
+,{"stream_name":"stderr","time":1522.350300154,"data":"/tmp/ipykernel_23/2568535065.py:24: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True\n"}
+,{"stream_name":"stderr","time":1522.350313161,"data":"  s.tr = nn.TransformerEncoder(\n"}
+,{"stream_name":"stdout","time":2843.710917263,"data":"    transformer seed 1  tau 0.35  gain 1.20  val 0.7013  1321s\n"}
+,{"stream_name":"stdout","time":4143.449810446,"data":"    unet        seed 0  tau 0.35  gain 1.20  val 0.6866  1251s\n"}
+,{"stream_name":"stdout","time":5400.402717214,"data":"    unet        seed 1  tau 0.30  gain 1.25  val 0.7439  1257s\n"}
+,{"stream_name":"stdout","time":5448.850422836,"data":"lead 3 h | hold out Mekunu-2018\n"}
+,{"stream_name":"stdout","time":6749.537636495,"data":"    transformer seed 0  tau 0.35  gain 1.30  val 0.7303  1287s\n"}
+,{"stream_name":"stdout","time":8030.254266926,"data":"    transformer seed 1  tau 0.45  gain 1.20  val 0.7345  1281s\n"}
+,{"stream_name":"stdout","time":9271.889613778,"data":"    unet        seed 0  tau 0.35  gain 1.20  val 0.7436  1195s\n"}
+,{"stream_name":"stdout","time":10462.498455745,"data":"    unet        seed 1  tau 0.40  gain 1.20  val 0.7447  1190s\n"}
+,{"stream_name":"stdout","time":10511.145260825,"data":"lead 3 h | hold out Luban-2018\n"}
+,{"stream_name":"stdout","time":11616.934028752,"data":"    transformer seed 0  tau 0.45  gain 1.20  val 0.7089  1089s\n"}
+,{"stream_name":"stdout","time":12681.419415631,"data":"    transformer seed 1  tau 0.40  gain 1.30  val 0.7372  1064s\n"}
+,{"stream_name":"stdout","time":13801.362964863,"data":"    unet        seed 0  tau 0.30  gain 1.30  val 0.7326  1055s\n"}
+,{"stream_name":"stdout","time":14919.308130482,"data":"    unet        seed 1  tau 0.35  gain 1.15  val 0.7188  1118s\n"}
+,{"stream_name":"stdout","time":14989.09142562,"data":"lead 3 h | hold out Kyarr-2019\n"}
+,{"stream_name":"stdout","time":16204.074263019,"data":"    transformer seed 0  tau 0.35  gain 1.25  val 0.8099  1199s\n"}
+,{"stream_name":"stdout","time":17396.315113879,"data":"    transformer seed 1  tau 0.35  gain 1.25  val 0.8018  1192s\n"}
+,{"stream_name":"stdout","time":18576.961124359,"data":"    unet        seed 0  tau 0.25  gain 1.30  val 0.7862  1120s\n"}
+,{"stream_name":"stdout","time":19781.308261424,"data":"    unet        seed 1  tau 0.35  gain 1.25  val 0.7807  1204s\n"}
+,{"stream_name":"stdout","time":19854.791864019,"data":"lead 6 h | hold out Gonu-2007\n"}
+,{"stream_name":"stdout","time":21240.587022759,"data":"    transformer seed 0  tau 0.40  gain 1.25  val 1.0212  1370s\n"}
+,{"stream_name":"stdout","time":22612.647802724,"data":"    transformer seed 1  tau 0.40  gain 1.35  val 1.0099  1372s\n"}
+,{"stream_name":"stdout","time":24011.119351304,"data":"    unet        seed 0  tau 0.35  gain 1.10  val 1.0679  1344s\n"}
+,{"stream_name":"stdout","time":25354.629448544,"data":"    unet        seed 1  tau 0.35  gain 1.20  val 1.0479  1343s\n"}
+,{"stream_name":"stdout","time":25409.409597518,"data":"lead 6 h | hold out Mekunu-2018\n"}
+,{"stream_name":"stdout","time":26807.986395415,"data":"    transformer seed 0  tau 0.35  gain 1.40  val 1.0141  1383s\n"}
+,{"stream_name":"stdout","time":28190.664797579,"data":"    transformer seed 1  tau 0.45  gain 1.30  val 1.0266  1382s\n"}
+,{"stream_name":"stdout","time":29518.408862982,"data":"    unet        seed 0  tau 0.25  gain 1.35  val 1.0481  1271s\n"}
+,{"stream_name":"stdout","time":30790.761089005,"data":"    unet        seed 1  tau 0.40  gain 1.25  val 1.0551  1272s\n"}
+,{"stream_name":"stdout","time":30846.096603774,"data":"lead 6 h | hold out Luban-2018\n"}
+,{"stream_name":"stdout","time":32085.213032319,"data":"    transformer seed 0  tau 0.40  gain 1.35  val 1.0682  1219s\n"}
+,{"stream_name":"stdout","time":33296.956236395,"data":"    transformer seed 1  tau 0.50  gain 1.25  val 1.0428  1212s\n"}
+,{"stream_name":"stdout","time":34494.576981577,"data":"    unet        seed 0  tau 0.30  gain 1.25  val 1.0775  1119s\n"}
+,{"stream_name":"stdout","time":35672.533903448,"data":"    unet        seed 1  tau 0.35  gain 1.25  val 1.0458  1178s\n"}
+,{"stream_name":"stdout","time":35753.08152709,"data":"lead 6 h | hold out Kyarr-2019\n"}
+,{"stream_name":"stdout","time":37039.408497593,"data":"    transformer seed 0  tau 0.30  gain 1.35  val 1.1947  1267s\n"}
+,{"stream_name":"stdout","time":38322.905178583,"data":"    transformer seed 1  tau 0.30  gain 1.30  val 1.1342  1283s\n"}
+,{"stream_name":"stdout","time":39581.789102643,"data":"    unet        seed 0  tau 0.35  gain 1.25  val 1.1450  1185s\n"}
+,{"stream_name":"stdout","time":40774.821580658,"data":"    unet        seed 1  tau 0.35  gain 1.15  val 1.1747  1193s\n"}
+,{"stream_name":"stdout","time":40851.047945497,"data":"\n"}
+,{"stream_name":"stdout","time":40851.047984077,"data":"done\n"}
+,{"stream_name":"stdout","time":40852.240831963,"data":"\n"}
+,{"stream_name":"stdout","time":40852.240866883,"data":"=== lead 3 h ============================================================\n"}
+,{"stream_name":"stdout","time":40852.240874392,"data":"\n"}
+,{"stream_name":"stdout","time":40852.240879551,"data":"held out: Gonu-2007\n"}
+,{"stream_name":"stdout","time":40852.240885348,"data":"                                                  RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.240890995,"data":"zero                                          2.074614       NaN       0.0       0.0       0.0       0.0 -0.504761\n"}
+,{"stream_name":"stdout","time":40852.240895974,"data":"persistence                                   1.511133  0.708141  0.371324   0.25019  0.693939  0.592691  0.002903\n"}
+,{"stream_name":"stdout","time":40852.240901305,"data":"advected persistence                          1.606156  0.665635  0.376582  0.246566   0.70116  0.590102 -0.003169\n"}
+,{"stream_name":"stdout","time":40852.240920349,"data":"blurred+rescaled persistence (s=1.5, g=1.05)   1.37786  0.732796  0.397974  0.275151  0.696671  0.600812  0.028286\n"}
+,{"stream_name":"stdout","time":40852.240925039,"data":"transformer                                   1.118223  0.852202  0.534637  0.410946  0.829648  0.765807 -0.051702\n"}
+,{"stream_name":"stdout","time":40852.2409294,"data":"unet                                           1.23954  0.853876  0.527759  0.402542  0.822266  0.757643 -0.030687\n"}
+,{"stream_name":"stdout","time":40852.240934337,"data":"\n"}
+,{"stream_name":"stdout","time":40852.240938157,"data":"held out: Mekunu-2018\n"}
+,{"stream_name":"stdout","time":40852.240942497,"data":"                                                RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.24094738,"data":"zero                                        2.698229       NaN       0.0       0.0       0.0       0.0 -0.632645\n"}
+,{"stream_name":"stdout","time":40852.240951394,"data":"persistence                                 1.903916  0.735564  0.503768  0.347414  0.808517  0.706853  0.006377\n"}
+,{"stream_name":"stdout","time":40852.240955532,"data":"advected persistence                        1.900303   0.73519   0.50173  0.346893  0.808122  0.707555  0.004465\n"}
+,{"stream_name":"stdout","time":40852.240959577,"data":"blurred+rescaled persistence (s=2, g=1.15)  1.726215  0.767486  0.530934   0.37595  0.798393  0.698947   0.10223\n"}
+,{"stream_name":"stdout","time":40852.240963731,"data":"transformer                                 1.441368  0.873063  0.626897  0.504114   0.87617  0.834417  0.047897\n"}
+,{"stream_name":"stdout","time":40852.240968063,"data":"unet                                        1.518589  0.869954  0.627769  0.496107  0.877396  0.827625  0.062162\n"}
+,{"stream_name":"stdout","time":40852.240972984,"data":"\n"}
+,{"stream_name":"stdout","time":40852.240976986,"data":"held out: Luban-2018\n"}
+,{"stream_name":"stdout","time":40852.240980866,"data":"                                                RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.240985803,"data":"zero                                        1.888634       NaN       0.0       0.0       0.0       0.0 -0.423367\n"}
+,{"stream_name":"stdout","time":40852.240992052,"data":"persistence                                 1.219609  0.761701  0.514378   0.38275   0.80185  0.765878  0.002379\n"}
+,{"stream_name":"stdout","time":40852.24099623,"data":"advected persistence                        1.215223  0.762318  0.512646  0.383944  0.801878  0.767061  0.002229\n"}
+,{"stream_name":"stdout","time":40852.241000044,"data":"blurred+rescaled persistence (s=2, g=1.10)  1.109958  0.784284  0.534657  0.414825  0.787408  0.760779  0.044954\n"}
+,{"stream_name":"stdout","time":40852.241005377,"data":"transformer                                 0.940831  0.865523   0.63081  0.524126  0.873467   0.85746  0.015337\n"}
+,{"stream_name":"stdout","time":40852.241009866,"data":"unet                                         0.93864  0.860871  0.624629  0.524456  0.865594  0.851252 -0.013919\n"}
+,{"stream_name":"stdout","time":40852.241014412,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241018029,"data":"held out: Kyarr-2019\n"}
+,{"stream_name":"stdout","time":40852.241021751,"data":"                                                RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.241025837,"data":"zero                                        2.129997       NaN       0.0       0.0       0.0       0.0 -0.579482\n"}
+,{"stream_name":"stdout","time":40852.241035557,"data":"persistence                                 1.454759   0.73572  0.484062  0.349819   0.78507   0.70731  0.007139\n"}
+,{"stream_name":"stdout","time":40852.24104504,"data":"advected persistence                        1.470186  0.730199  0.483471   0.34789  0.785302  0.706809  0.006005\n"}
+,{"stream_name":"stdout","time":40852.241047857,"data":"blurred+rescaled persistence (s=2, g=1.15)   1.36234  0.753965  0.510718  0.379241   0.77566  0.699489  0.095133\n"}
+,{"stream_name":"stdout","time":40852.241086854,"data":"transformer                                 1.082397  0.847212   0.60608  0.477653  0.863853  0.813417 -0.029192\n"}
+,{"stream_name":"stdout","time":40852.241092761,"data":"unet                                        1.144245  0.849258  0.608821  0.482885  0.868697  0.818657  0.029386\n"}
+,{"stream_name":"stdout","time":40852.241096951,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241100697,"data":"=== lead 6 h ============================================================\n"}
+,{"stream_name":"stdout","time":40852.241104713,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241108386,"data":"held out: Gonu-2007\n"}
+,{"stream_name":"stdout","time":40852.241112276,"data":"                                                RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.241116816,"data":"zero                                         2.08452       NaN       0.0       0.0       0.0       0.0  -0.50518\n"}
+,{"stream_name":"stdout","time":40852.241125076,"data":"persistence                                  1.94291  0.533757   0.28302  0.170447  0.568733  0.452843  0.005195\n"}
+,{"stream_name":"stdout","time":40852.24112793,"data":"advected persistence                        2.039011  0.475872  0.277289  0.158214  0.565245  0.421859 -0.005474\n"}
+,{"stream_name":"stdout","time":40852.241130644,"data":"blurred+rescaled persistence (s=4, g=1.15)  1.669801  0.576067  0.323228  0.213097  0.572941  0.481397  0.081751\n"}
+,{"stream_name":"stdout","time":40852.241133985,"data":"transformer                                 1.490191  0.680776  0.348002  0.241585  0.624695  0.549057 -0.050368\n"}
+,{"stream_name":"stdout","time":40852.241136786,"data":"unet                                        1.627809  0.698288  0.356408  0.242302  0.638043  0.552651 -0.041907\n"}
+,{"stream_name":"stdout","time":40852.241139618,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241142103,"data":"held out: Mekunu-2018\n"}
+,{"stream_name":"stdout","time":40852.241144691,"data":"                                                RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.241158037,"data":"zero                                        2.706324       NaN       0.0       0.0       0.0       0.0 -0.632716\n"}
+,{"stream_name":"stdout","time":40852.24116101,"data":"persistence                                  2.52116  0.546956  0.398763  0.239742  0.700719  0.558693  0.011917\n"}
+,{"stream_name":"stdout","time":40852.241163743,"data":"advected persistence                        2.501033  0.553312  0.397648   0.24073  0.700166  0.561327   0.00797\n"}
+,{"stream_name":"stdout","time":40852.241166471,"data":"blurred+rescaled persistence (s=8, g=0.75)   2.23364  0.574061  0.424437  0.149143  0.669481  0.332105 -0.149241\n"}
+,{"stream_name":"stdout","time":40852.241169206,"data":"transformer                                 2.198564  0.728143  0.489253  0.333385  0.744585  0.646219  0.240089\n"}
+,{"stream_name":"stdout","time":40852.241171939,"data":"unet                                        2.153813  0.720861  0.475565  0.339822   0.73238  0.665345   0.12933\n"}
+,{"stream_name":"stdout","time":40852.241174683,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241181562,"data":"held out: Luban-2018\n"}
+,{"stream_name":"stdout","time":40852.241184271,"data":"                                                RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.241204016,"data":"zero                                        1.893528       NaN       0.0       0.0       0.0       0.0 -0.422223\n"}
+,{"stream_name":"stdout","time":40852.241207191,"data":"persistence                                 1.607406  0.605408  0.405893  0.276398  0.684717  0.643058  0.005651\n"}
+,{"stream_name":"stdout","time":40852.241210224,"data":"advected persistence                        1.605264  0.603641  0.403108  0.276128  0.683701  0.641846  0.005371\n"}
+,{"stream_name":"stdout","time":40852.241213194,"data":"blurred+rescaled persistence (s=3, g=1.10)  1.352478  0.672638  0.439325  0.325125  0.671949  0.649927  0.048438\n"}
+,{"stream_name":"stdout","time":40852.241216151,"data":"transformer                                 1.239678  0.725888  0.506249  0.388263   0.74697  0.732971 -0.031752\n"}
+,{"stream_name":"stdout","time":40852.241219156,"data":"unet                                        1.271956  0.723554  0.499217  0.371084  0.738352  0.713702 -0.019994\n"}
+,{"stream_name":"stdout","time":40852.241222113,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241224798,"data":"held out: Kyarr-2019\n"}
+,{"stream_name":"stdout","time":40852.241228365,"data":"                                                RMSE      Corr    CSIlow     CSIhi      FSS5    FSShi5      Bias\n"}
+,{"stream_name":"stdout","time":40852.241233128,"data":"zero                                        2.132925       NaN       0.0       0.0       0.0       0.0 -0.577217\n"}
+,{"stream_name":"stdout","time":40852.241237808,"data":"persistence                                 1.934887  0.551614  0.371547  0.238088   0.66552  0.550176  0.013627\n"}
+,{"stream_name":"stdout","time":40852.241240864,"data":"advected persistence                        1.940044  0.547549  0.371088  0.235788  0.665378  0.546691  0.011298\n"}
+,{"stream_name":"stdout","time":40852.241243811,"data":"blurred+rescaled persistence (s=5, g=1.30)  1.706832  0.589101  0.403084  0.283212  0.638629  0.540359   0.19088\n"}
+,{"stream_name":"stdout","time":40852.241246769,"data":"transformer                                 1.544274  0.676971  0.473432  0.333352  0.746377  0.663366 -0.032482\n"}
+,{"stream_name":"stdout","time":40852.241249707,"data":"unet                                        1.543823  0.696855  0.464923  0.338242  0.722756  0.662963  0.050606\n"}
+,{"stream_name":"stdout","time":40852.241252656,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241255334,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":40852.24125821,"data":"PRE-COMMITTED SUCCESS CRITERION, lead 1 (3 h)\n"}
+,{"stream_name":"stdout","time":40852.241261083,"data":"  transformer beats blurred+rescaled persistence on RMSE in 4/4 folds, FSS-high CI excludes zero in 4/4  -\u003e  GENERALISES\n"}
+,{"stream_name":"stdout","time":40852.2412649,"data":"  unet        beats blurred+rescaled persistence on RMSE in 4/4 folds, FSS-high CI excludes zero in 4/4  -\u003e  GENERALISES\n"}
+,{"stream_name":"stdout","time":40852.241268304,"data":"\n"}
+,{"stream_name":"stdout","time":40852.241270983,"data":"A negative result here is a reportable finding, not a failed experiment: it would say that\n"}
+,{"stream_name":"stdout","time":40852.241273938,"data":"four storms of ERA5 data are not enough for one model to transfer across Arabian Sea\n"}
+,{"stream_name":"stdout","time":40852.241276879,"data":"cyclones, and would motivate the WRF route (Route B) instead.\n"}
+,{"stream_name":"stderr","time":40858.378237111,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":40858.378294074,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":40858.553917106,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":40858.553957122,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":40859.438000621,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":40859.530049947,"data":"[NbConvertApp] Writing 46958 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":40862.416601171,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":40863.12215131,"data":"[NbConvertApp] Writing 432304 bytes to __results__.html\n"}
+]

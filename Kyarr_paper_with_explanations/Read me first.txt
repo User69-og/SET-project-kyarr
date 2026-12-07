@@ -1,0 +1,43 @@
+Kyarr manuscript - paper with explanations
+==========================================
+
+Two Word documents, meant to be read together. Keep them in the same folder,
+otherwise the links will not find each other.
+
+  Kyarr_paper_linked.docx      the paper, with a small blue marker such as E12
+                               after every paragraph, equation, table and figure
+
+  Kyarr_paper_explained.docx   a plain-language companion: first an introduction
+                               to the whole study assuming no prior knowledge,
+                               then one entry for each of the 81 markers
+
+What is in the explanation document
+-----------------------------------
+It opens with five background sections, written for a reader with no background
+in the project: the problem in one page, the vocabulary, the storm and the study
+in dates and numbers, what was actually done, what was found and why the awkward
+result is the point, and a list of every abbreviation used in the paper.
+
+After that comes one entry per marker, in the same order as the paper. Each
+entry gives what the element says in plain words, why it is in the paper, any
+technical terms it uses, where its numbers come from, and the question a
+reviewer is most likely to ask, with the answer.
+
+Every table, figure and equation additionally gets a line-by-line walkthrough:
+each column and each row of each table, each panel, axis, colour and marker of
+each figure, and each symbol of each equation, explained in turn.
+
+How to use it
+-------------
+Open Kyarr_paper_linked.docx and read it. When you want to know why something
+is there, Ctrl+click the blue marker next to it. Word opens the explanation
+document at that exact entry.
+
+If you prefer, the explanation document also has a clickable index, and
+View > Navigation Pane in Word lists every section and entry in a sidebar.
+Every tag is highlighted in yellow, so Ctrl+F on the tag finds it instantly.
+
+Note
+----
+The markers exist only in this copy. The version submitted to the journal is
+Kyarr_paper_draft.pdf and carries none of them.

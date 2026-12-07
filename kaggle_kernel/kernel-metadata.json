@@ -1,0 +1,17 @@
+{
+  "id": "nirmitpujara/set-generalised-cyclone-loso",
+  "title": "SET generalised cyclone LOSO",
+  "code_file": "SET_generalised_loso.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "nirmitpujara/era5-four-cyclones",
+    "nirmitpujara/era5-cyclone-code"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
