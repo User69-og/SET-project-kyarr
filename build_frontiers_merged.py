@@ -997,12 +997,15 @@ def build(embed_figures=True, out=None):
 
     head(d, 'Data Availability Statement')
     para(d,
-         'GPM IMERG and best-track data are publicly available from the sources cited. ERA5 '
-         'reanalysis data are available from the Copernicus Climate Data Store. The WRF '
-         'simulations, the derived datasets, the code used to assemble the data, train the '
-         'networks and produce every figure and table in this manuscript, and the trained model '
-         'weights and stored predictions, are available from the corresponding author on '
-         'reasonable request.')
+         'The code used to assemble the data, train the networks and produce every figure and '
+         'table in this manuscript, together with the stored results files from which every '
+         'reported number is read, the trained model weights and the stored predictions, are '
+         'openly available at https://github.com/User69-og/SET-project-kyarr. GPM IMERG V07 '
+         'data are available from the NASA Goddard Earth Sciences Data and Information Services '
+         'Center (doi: 10.5067/GPM/IMERG/3B-HH/07) and best-track data from the NOAA National '
+         'Centers for Environmental Information. ERA5 reanalysis data are available from the '
+         'Copernicus Climate Data Store. The WRF control and data-assimilation simulations are '
+         'available from the corresponding author on reasonable request.')
 
     # ============================================================ figure captions
     d.add_page_break()
